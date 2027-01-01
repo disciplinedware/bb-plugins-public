@@ -31,16 +31,22 @@ Without a graphics chip that can run its model, the page gets a smaller model, w
 
 ## Install
 
-In a terminal on the machine where the BB server runs:
+Give this to an agent in your BB. It installs the plugin and leads you through the rest:
+
+```text
+Install the plugin Calls in my BB and help me set it up: https://github.com/disciplinedware/bb-plugins-public/tree/main/plugins/calls
+```
+
+Or do it yourself. In a terminal on the machine where the BB server runs:
 
 ```bash
-bb plugin install git:github.com/disciplinedware/bb-plugins-public@calls/v1.2.0 --plugin calls
+bb plugin install git:github.com/disciplinedware/bb-plugins-public@calls/v1.2.1 --plugin calls
 ```
 
 Then, on your Mac, open **Calls** in the BB sidebar and press **Set up** to get the small program **Calls for Mac**, which hears the call:
 
-1. Press **Download**, open the file, and drag Calls into Applications.
-2. Open Calls. macOS stops it the first time, because the program has no paid Apple signature: open System Settings, Privacy & Security, and press **Open Anyway**.
+1. Press **Download**. Double-click `Calls.zip` to unpack it, if your browser has not done that, and drag the program **Calls** into Applications.
+2. Open Calls. macOS refuses the first time, because the program has no paid Apple signature. Close that window and keep the program. Open System Settings, Privacy & Security, scroll down, press **Open Anyway**, and then **Open**.
 3. Press **Continue**, then allow the microphone and the sound of the Mac. During a call it hears all that the Mac plays, so also music or a video. The program then downloads its models.
 4. At the first **Start call** the program asks whether this page may record. Press **Allow**.
 

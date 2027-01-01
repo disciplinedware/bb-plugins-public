@@ -18,8 +18,6 @@ import { openFeed } from "./feed";
 import { withoutAddresses } from "./filter/plain.mjs";
 import { NOTES, openSources, runProgram, type Run } from "./sources";
 import { AGENT_LIMITS_FILE, openStore, type CallFiles } from "./store";
-import { macProgram } from "./mac-program";
-import MAC_RELEASE from "./mac/release.json";
 import { runNotify } from "./notify";
 
 /** BB's own provider of Claude Code, and the variable that names the program it starts. */
@@ -1517,15 +1515,6 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
       });
     });
   serve("/speech/worker.js", join(pluginFolder, "speech", "worker.js"));
-  bb.http.route("GET", "/mac/Calls.zip", async () => {
-    try {
-      const file = await macProgram(join(pluginFolder, "mac", "dist", "Calls.zip"), deps.stateFolder, MAC_RELEASE);
-      return new Response(new Uint8Array(file), { headers: { "content-type": "application/zip", "content-disposition": 'attachment; filename="Calls.zip"', "cache-control": "no-cache" } });
-    } catch (error) {
-      warn("Calls for Mac was not given")(error);
-      return new Response(message(error), { status: 502 });
-    }
-  });
   for (const name of RUNTIME_FILES) serve(`/speech/${name}`, join(pluginFolder, "node_modules", "onnxruntime-web", "dist", name));
 
   bb.cli.register(

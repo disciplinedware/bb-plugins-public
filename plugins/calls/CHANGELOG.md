@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1 - 2027-01-01
+
+- The steps for Calls for Mac say that you unpack `Calls.zip` and what to do when macOS refuses the program the first time. The README has a text that lets an agent install the plugin.
+- Download on the page leads straight to the file of Calls for Mac on GitHub. Before, your BB passed the file on.
+
 ## 1.2.0 - 2026-12-31
 
 - Calls for Mac 1.4.0 lets you choose its speech model in Settings. NVIDIA Parakeet v3 is again the one from the start: in our tests it made slightly fewer mistakes in English when people spoke right after each other, and it knows Ukrainian, Czech, Swedish and twelve more languages that GigaAM does not. GigaAM Multilingual v2 stays for Russian, where it makes fewer mistakes. The README has the list. The program downloads the model you choose, up to 0.8 GB, and then deletes the other; when you go back, it downloads that one again.

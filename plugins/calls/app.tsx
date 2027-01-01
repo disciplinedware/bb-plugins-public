@@ -11,6 +11,7 @@ import { CallNav } from "./page/list";
 import { Checklist, Hints, Materials, Said, Talk, showsResult, type Draft, type ListName, type TopView } from "./page/parts";
 import { clock, count, day, elapsed, errorText, newestHint, planned, readAgain, useCallList, useCallView, useNow, type CallList, type Rpc } from "./page/state";
 import "./page.css";
+import MAC_RELEASE from "./mac/release.json";
 
 /** Stop, from the window that records or from any other one: the server passes it on to the recording window. */
 const stopCall = (rpc: Rpc): Promise<unknown> => Promise.all([stopRecording(), rpc.call("call_stop")]).finally(readAgain);
@@ -300,7 +301,7 @@ function MacProgram() {
   const program = useProgram();
   if (!isMac()) return null;
   const { is, state } = program;
-  const download = (main: boolean) => <a className={"rp-btn" + (main ? " ca-main-link" : "")} href="/api/v1/plugins/calls/http/mac/Calls.zip" target="_blank" rel="noreferrer">Download</a>;
+  const download = (main: boolean) => <a className={"rp-btn" + (main ? " ca-main-link" : "")} href={MAC_RELEASE.address} target="_blank" rel="noreferrer">Download</a>;
   const old = state !== null && isOlder(state.version);
   const pill = is === "absent" ? <Pill tone="mute">Not running</Pill> : old ? <Pill tone="info">New version</Pill> : state !== null && state.model.state !== "ready" ? <Pill tone="mute">Getting ready</Pill> : is === "asks" ? <Pill tone="ok">Installed</Pill> : <Pill tone="ok">Ready</Pill>;
   return (
@@ -309,8 +310,8 @@ function MacProgram() {
         <div className="ca-setup">
           <div>Hears you and the others in Zoom, Meet and every other program. The sound stays on this Mac.</div>
           <ol className="rp-muted ca-notes ca-steps">
-            <li>Press Download (about 17 MB), open the file, and drag Calls into Applications.</li>
-            <li>Open Calls. macOS stops it the first time: open System Settings, Privacy &amp; Security, and press Open Anyway.</li>
+            <li>Press Download (about 17 MB). Double-click Calls.zip to unpack it, if your browser has not done that, and drag the program Calls into Applications.</li>
+            <li>Open Calls. macOS refuses the first time: close that window and keep the program. Open System Settings, Privacy &amp; Security, scroll down, press Open Anyway, and then Open.</li>
             <li>Press Continue, then allow the microphone and the sound of this Mac. If Chrome asks to reach apps on this device, allow it too.</li>
             <li>Calls then downloads its two models, about 1.1 GB. The first one, 0.7 GB, must be there before you can start a call.</li>
           </ol>
@@ -375,7 +376,7 @@ function HowItWorks() {
       <ul className="rp-muted ca-notes">
         <li>Before the call, tell the agent about it by voice or text and press Prepare. It looks up what it can reach, such as your notes, calendar and the web, and writes the plan and a brief. The hints use them.</li>
         <li>When the call begins, press Start call. It writes the talk down and dials nobody. Stop ends it, Continue call adds to the same call.</li>
-        <li>A hint comes when the agent finds something worth saying, not on a timer. It reads the talk soon after the others finish a thought, and often it stays silent, so that you do not get a stream. When you wait for one, or talk to win time, press Hint now: it comes in some seconds.</li>
+        <li>A hint comes when the agent finds something worth saying, not on a timer. It reads the talk soon after the others finish a thought, and often it stays silent, so that you do not get a stream. When you want one at once, press Hint now: it comes in some seconds.</li>
         <li>Calls for Mac hears you and the others in any program. It goes on when you close this window; Stop is also in its mark at the top of the screen.</li>
         <li>Without the program, this window listens, so keep it open. In Chrome, choose the tab with the call and leave its sound on. In the BB app only your microphone is heard, so leave the call on the speakers: with headphones the others are not in the text. Firefox and Safari cannot listen.</li>
         <li>With the program, the transcript tells the others apart by voice: first Person 1, Person 2, then a name when the agent hears it in the talk. It can mistake a voice or a name. Press a name to change it.</li>

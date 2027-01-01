@@ -8,8 +8,16 @@ Plugins for [BB](https://getbb.app), the workspace for coding agents. We build t
 
 ## Install
 
+Give this to an agent in your BB. It installs Calls and leads you through the rest:
+
+```text
+Install the plugin Calls in my BB and help me set it up: https://github.com/disciplinedware/bb-plugins-public/tree/main/plugins/calls
+```
+
+Or in a terminal:
+
 ```bash
-bb plugin install git:github.com/disciplinedware/bb-plugins-public@calls/v1.2.0 --plugin calls
+bb plugin install git:github.com/disciplinedware/bb-plugins-public@calls/v1.2.1 --plugin calls
 ```
 
 A tag is a fixed version, so nothing changes on your BB until you install the next one. The page of each plugin says what it needs.

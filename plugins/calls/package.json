@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-calls",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "A live assistant for your calls: speech to text on your own computer, short hints from a BB agent while you talk, and one folder of notes per call.",
   "keywords": [
     "bb-plugin",

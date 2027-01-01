@@ -1,0 +1,255 @@
+/*
+ * Calls on top of the look of its parts (page/look.css: tokens --rp-*, classes rp-*).
+ */
+/* Four sizes of text: small for the transcript and what stands beside, body for what is read, text for heads and buttons, large for the title and the newest hint. */
+.rp-root { --ca-small: 0.8125rem; --ca-body: 0.875rem; --ca-text: 0.9375rem; --ca-large: 1.1875rem; --ca-amber-text: var(--warning-text, #8a4b00); --ca-danger: var(--destructive, #d92d20); }
+.ca-blue { color: var(--rp-info); }
+.ca-amber { color: var(--ca-amber-text); }
+.ca-green { color: var(--rp-ok-text); }
+.ca-red { color: var(--rp-bad-text); }
+.ca-notes { margin: 0; padding-left: 20px; list-style: disc; display: flex; flex-direction: column; gap: 4px; }
+.ca-check { display: flex; gap: 8px; align-items: center; min-height: 24px; margin-top: 12px; font-size: var(--ca-text); }
+.ca-setup { display: flex; flex-direction: column; gap: 12px; }
+.ca-steps { list-style: decimal; }
+.ca-main-link { background: var(--primary); color: var(--primary-foreground); font-weight: 600; }
+a.rp-btn { text-decoration: none; }
+.ca-problem { color: var(--ca-danger); font-weight: 600; }
+.ca-page { font-size: var(--ca-text); line-height: 1.375rem; }
+.ca-page .rp-muted, .ca-page .rp-link { font-size: var(--ca-small); line-height: 1.25rem; }
+.ca-page .ca-bar .rp-muted { font-size: var(--ca-text); }
+.ca-page .ca-frame-body > div.rp-muted, .ca-page .ca-items .rp-muted, .ca-page .ca-notes { font-size: var(--ca-body); }
+.ca-page .rp-btn, .ca-page .rp-tab { font-size: var(--ca-text); }
+.ca-page .rp-link { padding: 6px 4px; margin: -6px -4px; }
+.ca-page ::placeholder { color: var(--muted-foreground); opacity: 1; }
+.ca-row { display: flex; gap: 8px; align-items: center; }
+.rp-main.ca-page { max-width: 100rem; box-sizing: border-box; gap: 12px; padding: 16px 24px; }
+/* The page fills the window, and its parts scroll by themselves: more text moves nothing. */
+.ca-page-calls { height: 100%; min-height: 620px; }
+.ca-screen { flex: 1; min-height: 0; display: flex; gap: 16px; }
+
+.ca-nav { flex: 1; width: 100%; box-sizing: border-box; max-width: 760px; margin: 0 auto; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--rp-hairline); border-radius: 12px; background: var(--rp-card); }
+.ca-nav-new { padding: 16px 18px 4px; }
+.ca-nav-new .rp-btn { min-height: 44px; padding: 0 24px; font-weight: 600; }
+.ca-nav-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 6px 8px; }
+.ca-nav-list h2 { margin: 0; padding: 10px 12px 4px; font-size: var(--ca-small); font-weight: 400; color: var(--muted-foreground); }
+.ca-nav-list p { margin: 0; padding: 4px 12px; }
+.ca-nav-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 52px; padding: 6px 12px; border: 0; border-radius: 8px; background: none; color: var(--foreground); font: inherit; text-align: left; cursor: pointer; }
+.ca-nav-row:hover { background: color-mix(in oklab, var(--foreground) 4%, transparent); }
+.ca-nav-text { flex: 1; min-width: 0; }
+.ca-nav-text > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ca-nav-text b { font-size: var(--ca-text); line-height: 1.25rem; font-weight: 500; }
+.ca-nav-text small { font-size: var(--ca-small); line-height: 1.125rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.ca-nav-on { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--ca-danger); }
+
+.ca-call { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.ca-bar { position: relative; overflow: hidden; flex: none; height: 76px; box-sizing: border-box; display: flex; align-items: center; gap: 14px; padding: 0 16px;
+  border: 1px solid var(--rp-hairline); border-radius: 12px; background: var(--rp-well); transition: background-color 0.2s, border-color 0.2s; }
+.ca-bar-on { border-color: color-mix(in oklab, var(--ca-danger) 35%, transparent); background: color-mix(in oklab, var(--ca-danger) 7%, var(--card)); }
+.ca-bar-text { flex: 1; min-width: 0; }
+.ca-bar-text > [role="status"] { padding-left: 6px; font-size: var(--ca-text); line-height: 1.25rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-variant-numeric: tabular-nums; }
+.ca-title { display: flex; align-items: center; gap: 12px; }
+.ca-title input { flex: 0 1 auto; field-sizing: content; min-width: 14rem; max-width: 100%; box-sizing: border-box; height: 28px; padding: 0 5px; border: 1px solid transparent; border-radius: 6px; background: none;
+  color: var(--foreground); font: inherit; font-size: var(--ca-large); font-weight: 600; text-overflow: ellipsis; }
+.ca-bar-on .ca-title input { min-width: 0; }
+.ca-title input:hover { border-color: var(--rp-hairline); }
+.ca-title input:focus { border-color: var(--rp-info); outline: none; background: var(--rp-card); }
+.ca-time { flex: none; font-size: var(--ca-large); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ca-back { flex: none; width: 44px; min-height: 44px; margin: 0 -6px 0 -10px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted-foreground); font: inherit; font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.ca-back:hover { background: color-mix(in oklab, var(--foreground) 6%, transparent); }
+.ca-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--muted-foreground); }
+.ca-bar-on .ca-dot { background: var(--ca-danger); }
+.ca-bar .rp-btn { flex: none; justify-content: center; min-height: 44px; }
+.ca-bar .ca-side-button { width: 112px; }
+.ca-bar .ca-main-button { width: 132px; font-size: var(--ca-text); font-weight: 600; }
+.ca-stop { background: var(--ca-danger); border-color: var(--ca-danger); color: #fff; }
+.ca-progress { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--rp-info); }
+
+/* Before Start: what this call will lack, with the button that repairs it. */
+.ca-notice { flex: none; display: flex; align-items: center; gap: 16px; padding: 10px 16px; border: 1px solid color-mix(in oklab, var(--ca-amber-text) 35%, transparent); border-radius: 12px; background: color-mix(in oklab, var(--ca-amber-text) 8%, var(--rp-card)); }
+.ca-notice > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ca-notice b { font-weight: 600; color: var(--ca-amber-text); }
+.ca-notice span { font-size: var(--ca-body); line-height: 1.25rem; }
+.ca-notice .rp-btn { flex: none; min-height: 40px; font-weight: 600; }
+
+.ca-nav > .ca-notice { margin: 12px 18px 4px; }
+.ca-settings-note { padding-bottom: 8px; }
+.ca-page .ca-dictionary-text { width: 100%; margin: 0 0 8px; }
+.ca-page .ca-dictionary { margin: 0; font: inherit; font-size: var(--ca-body); line-height: 1.375rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.ca-loading { height: 4px; margin-top: 8px; border-radius: 2px; background: var(--rp-hairline); overflow: hidden; }
+.ca-loading > div { height: 100%; background: var(--rp-info); }
+
+.ca-parts { flex: 1; min-height: 0; display: flex; gap: 16px; }
+.ca-column { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+.ca-wide { flex-grow: 1.5; }
+/* A material the user opened before the call gets the room to read it. */
+.ca-before .ca-column:has(.ca-reading) { flex-grow: 2.4; }
+.ca-before .ca-column:has(.ca-reading) > :first-child:not(:only-child) { display: none; }
+.ca-frame { min-width: 0; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--rp-hairline); border-radius: 12px; background: var(--rp-card); }
+.ca-frame-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; box-sizing: border-box; padding: 8px 16px; border-bottom: 1px solid var(--rp-hairline); }
+.ca-frame-head h2 { margin: 0; font-size: var(--ca-text); font-weight: 600; }
+.ca-frame-head > .rp-muted { font-size: var(--ca-small); }
+.ca-switch { display: flex; gap: 20px; }
+.ca-switch button { padding: 6px 4px; margin: -6px -4px; border: 0; background: none; color: var(--muted-foreground); font: inherit; font-size: var(--ca-body); font-weight: 500; cursor: pointer; }
+.ca-switch button[aria-pressed="true"] { color: var(--foreground); font-weight: 600; }
+.ca-frame-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; display: flex; flex-direction: column; gap: 14px; padding: 14px 6px 14px 16px; }
+.ca-frame-body > * { flex: none; }
+.ca-fill { flex: 1 1 0; }
+/* The place of the hints does not grow and shrink with them, so the text below never jumps. */
+.ca-hints { flex: 0 0 54%; }
+.ca-hints { position: relative; }
+.ca-above { position: absolute; z-index: 1; top: 50px; left: 50%; transform: translateX(-50%); min-height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--rp-info); color: var(--rp-card); font: inherit; font-size: var(--ca-body); font-weight: 600; cursor: pointer; }
+.ca-frame-head > .rp-muted:empty { display: none; }
+.ca-hint { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border: 1px solid var(--rp-hairline); border-radius: 10px; background: var(--rp-card); }
+.ca-hint-now { padding: 9px 13px; border: 2px solid var(--rp-info); }
+.ca-hint-head { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; min-height: 28px; margin-right: -6px; }
+.ca-hint-head > span { flex: 1 0 auto; }
+.ca-page .ca-hint-button { flex: none; width: 32px; min-height: 32px; margin-block: -2px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: none; color: var(--muted-foreground); cursor: pointer; }
+.ca-page .ca-hint-button:hover { background: var(--rp-well); color: var(--foreground); }
+.ca-page .ca-like[aria-pressed="true"] { color: var(--rp-ok-text); background: color-mix(in oklab, var(--rp-ok-text) 10%, var(--rp-card)); }
+.ca-page .ca-dislike[aria-pressed="true"] { color: var(--rp-bad-text); background: color-mix(in oklab, var(--rp-bad-text) 10%, var(--rp-card)); }
+.ca-icon-disliked { transform: rotate(180deg); }
+/* Only for a mistake, so it shows when the user points at the card; a touch screen cannot point. */
+@media (hover: hover) { .ca-hint:not(:hover, :focus-within) .ca-put-back { opacity: 0; } }
+.ca-hint-text { font-size: var(--ca-body); line-height: 1.25rem; }
+.ca-hint-large .ca-hint-text { font-size: 1rem; line-height: 1.375rem; font-weight: 600; }
+.ca-hint-first .ca-hint-text { font-size: var(--ca-large); line-height: 1.625rem; font-weight: 600; }
+.ca-hint-outdated .ca-hint-text { color: var(--muted-foreground); }
+.ca-page .ca-result { flex-direction: row; flex-wrap: wrap; gap: 14px 24px; }
+.ca-result > * { flex: 1 1 15rem; min-width: 0; }
+.ca-result > div { display: flex; flex-direction: column; gap: 14px; }
+.ca-result h3 { margin: 0; font-size: var(--ca-small); line-height: 1.25rem; font-weight: 600; color: var(--muted-foreground); }
+.ca-result p { margin: 0; font-size: 1rem; line-height: 1.5rem; font-weight: 600; }
+.ca-result p + p { margin-top: 4px; font-size: var(--ca-body); line-height: 1.375rem; font-weight: 400; }
+.ca-steps-list { margin: 0 0 0 -6px; padding: 0; list-style: none; }
+.ca-message { display: flex; flex-direction: column; gap: 6px; }
+.ca-message-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.ca-page .ca-message-text { flex: 1; box-sizing: border-box; width: 100%; min-height: 10rem; padding: 12px 14px; border: 1px solid transparent; border-radius: 10px; background: var(--rp-well); color: var(--foreground); font: inherit; font-size: var(--ca-body); line-height: 1.25rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ca-page textarea.ca-message-text { border-color: var(--rp-outline); background: var(--rp-card); resize: none; field-sizing: content; }
+.ca-no-result { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.ca-hide { display: flex; gap: 6px; align-items: center; min-height: 24px; cursor: pointer; }
+.ca-hide input { margin: 0; }
+.ca-on-board > .ca-column:not(.ca-wide), .ca-on-board .ca-hints ~ * { display: none; }
+.ca-on-board .ca-hints { flex: 1; }
+.ca-board { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 12px; overflow-x: auto; }
+.ca-board-column { flex: 1 0 15rem; min-width: 0; min-height: 0; display: flex; flex-direction: column; border-radius: 10px; background: var(--rp-well); }
+.ca-board-column h3 { flex: none; display: flex; align-items: center; gap: 6px; margin: 0; padding: 10px 12px 2px; font-size: var(--ca-body); line-height: 1.25rem; font-weight: 600; }
+.ca-board-column h3 > svg { flex: none; color: var(--muted-foreground); }
+.ca-board-column h3 > .ca-icon-liked { color: var(--rp-ok-text); }
+.ca-board-column h3 > .ca-icon-disliked { color: var(--rp-bad-text); }
+.ca-board-column > div { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+.ca-board-column .ca-hint { flex: none; }
+.ca-outline { margin: 0; padding: 0 0 0 18px; list-style: disc; font-size: var(--ca-body); line-height: 1.375rem; }
+.ca-outline li { padding-block: 1px; }
+.ca-outline li:not(.ca-theme) { list-style-type: circle; }
+.ca-outline .ca-theme { font-weight: 600; }
+.ca-outline .ca-theme:not(:first-child) { margin-top: 8px; }
+.ca-said .ca-frame-body { gap: 0; }
+.ca-said .ca-frame-body > :not(.ca-line) { margin-block: 8px; }
+.ca-line { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 8px; font-size: var(--ca-small); line-height: 1.25rem; }
+.ca-line-time { grid-template-columns: 2.75rem minmax(0, 1fr); }
+.ca-line-first { margin-top: 8px; }
+.ca-line-first:first-child { margin-top: 0; }
+.ca-line .rp-muted { font-size: var(--ca-small); font-variant-numeric: tabular-nums; }
+.ca-line:not(.ca-line-time) > .rp-muted { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.ca-page .ca-who { min-width: 0; padding: 0; border: 0; background: none; font: inherit; font-weight: 700; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.ca-page .ca-who:hover { text-decoration: underline; }
+.ca-page .ca-who-asks { text-decoration: underline dotted; text-underline-offset: 3px; }
+.ca-name { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-top: 1px solid var(--rp-hairline); font-size: var(--ca-body); }
+.ca-name label { white-space: nowrap; }
+.ca-name input { flex: 1; min-width: 0; min-height: 36px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--rp-outline); border-radius: 8px; background: var(--rp-card); color: var(--foreground); font: inherit; }
+.ca-draft > :last-child { color: var(--muted-foreground); }
+.ca-break { display: flex; align-items: center; gap: 12px; color: var(--muted-foreground); font-size: var(--ca-small); }
+.ca-break::before, .ca-break::after { content: ""; flex: 1; border-top: 1px solid var(--rp-hairline); }
+.ca-material { display: block; width: 100%; min-height: 60px; padding: 8px 12px; border: 1px solid var(--rp-hairline); border-radius: 8px; background: none; color: var(--foreground); font: inherit; text-align: left; cursor: pointer; }
+.ca-material:hover { background: var(--rp-well); }
+.ca-material > * { display: block; }
+.ca-material b { font-size: var(--ca-body); font-weight: 600; }
+/* The agent writes into the lists: a fixed place keeps the talk below still. */
+.ca-list { flex: 0 0 34%; }
+.ca-off { display: none; }
+.ca-items { flex: 1; padding: 8px 10px; min-height: 0; overflow-y: auto; }
+.ca-items ul { margin: 0; padding: 0; list-style: none; }
+.ca-goal { margin: 0; padding: 4px 6px 8px; font-size: var(--ca-body); line-height: 1.25rem; }
+.ca-goal b { font-weight: 600; }
+.ca-items li.rp-muted { padding: 2px 6px; }
+:is(.ca-items, .ca-steps-list) button { display: flex; gap: 8px; width: 100%; padding: 1px 6px; border: 0; border-radius: 6px; background: none; color: var(--foreground); font: inherit; font-size: var(--ca-body); line-height: 1.375rem; text-align: left; cursor: pointer; }
+:is(.ca-items, .ca-steps-list) button > :first-child { flex: none; width: 1rem; text-align: center; }
+:is(.ca-items, .ca-steps-list) button:hover { background: color-mix(in oklab, var(--foreground) 4%, transparent); }
+:is(.ca-items, .ca-steps-list) .ca-done { color: var(--muted-foreground); }
+.ca-done span:last-child { text-decoration: line-through; }
+.ca-edit { box-sizing: border-box; width: calc(100% - 16px); margin: 8px; padding: 8px 10px; border: 1px solid var(--rp-outline); border-radius: 8px; background: var(--rp-card); color: var(--foreground); font: inherit; font-size: var(--ca-body); line-height: 1.375rem; resize: none; }
+.ca-mine { align-self: flex-end; max-width: 85%; padding: 10px 14px; border-radius: 12px; background: var(--rp-well); font-size: var(--ca-body); line-height: 1.25rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ca-mine small { display: block; }
+.ca-answer { font-size: var(--ca-body); line-height: 1.25rem; overflow-wrap: anywhere; }
+/* BB's Markdown has its own, smaller sizes. */
+.ca-page :is(.ca-answer, .ca-reading) :is(div, p, ul, ol, li, table, td, th, blockquote, code, pre) { font-size: inherit; line-height: inherit; }
+/* It keeps its line when it is empty, so the talk does not jump. */
+.ca-works { min-height: 1.25rem; }
+.ca-invite { margin: auto; width: 100%; max-width: 32.5rem; }
+.ca-invite h3 { margin: 0; font-size: var(--ca-large); line-height: 1.625rem; font-weight: 600; }
+.ca-invite p { margin: 6px 0 14px; font-size: var(--ca-body); line-height: 1.25rem; color: var(--muted-foreground); }
+.ca-invite > .rp-btn { margin-top: 12px; min-height: 44px; padding: 0 28px; font-weight: 600; }
+.ca-quick { flex: none; display: flex; gap: 6px; padding: 4px 16px 10px; overflow-x: auto; scrollbar-width: none; }
+.ca-chip { flex: none; min-height: 32px; padding: 0 10px; border: 1px solid var(--rp-outline); border-radius: 999px; background: var(--rp-card); color: var(--foreground); font: inherit; font-size: var(--ca-small); cursor: pointer; }
+.ca-chip:hover { background: var(--rp-well); }
+.ca-chip:disabled { opacity: 0.5; cursor: default; }
+.ca-ask { flex: none; display: flex; align-items: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--rp-hairline); }
+.ca-field { flex: 1; min-width: 0; }
+.ca-field textarea { display: block; width: 100%; field-sizing: content; min-height: 44px; max-height: 140px; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--rp-outline); border-radius: 8px; background: var(--rp-card); color: var(--foreground); font: inherit; font-size: var(--ca-text); line-height: 1.375rem; resize: none; }
+.ca-invite .ca-field textarea { min-height: 132px; max-height: 260px; }
+.ca-ask .rp-btn { min-height: 44px; }
+.ca-page button:focus-visible, .ca-page textarea:focus-visible, .ca-frame-body:focus-visible { outline: 2px solid color-mix(in oklab, var(--ring, var(--primary)) 60%, transparent); outline-offset: 1px; }
+
+.ca-mark { display: inline-flex; align-items: center; gap: 10px; margin: -6px 0;
+  padding: 6px 6px 6px 14px; border-radius: 999px; background: var(--ca-danger); color: #fff; font-weight: 600; font-size: var(--ca-text); font-variant-numeric: tabular-nums; }
+/* It takes no height of its own, so the page below does not move when it comes. */
+.ca-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ca-mark .rp-btn { min-height: 32px; border-radius: 999px; padding: 0 12px; }
+.ca-mark-dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+
+/* By the width of the page itself: beside BB's sidebar or another panel it is much narrower than the window. */
+.ca-root { container-type: inline-size; }
+@container (max-width: 960px) {
+  .ca-screen, .ca-parts { gap: 12px; }
+  .ca-bar { height: 108px; flex-wrap: wrap; align-content: center; gap: 4px 12px; }
+  .ca-bar-text { display: contents; }
+  .ca-title { flex: 1 1 0; min-width: 0; }
+  .ca-bar-text > [role="status"] { order: 5; flex: 1 0 100%; min-height: 2.5rem; padding-left: 0; }
+  .ca-switch { gap: 12px; }
+  .ca-frame-head { padding-inline: 12px; white-space: nowrap; }
+  .ca-frame-body { padding-inline: 12px 6px; }
+  .ca-title input { min-width: 0; }
+  .ca-bar .ca-side-button { width: 96px; }
+  .ca-bar .ca-main-button { width: 104px; }
+  .ca-ask { flex-wrap: wrap; justify-content: flex-end; padding: 12px; }
+  .ca-ask .ca-field { flex: 1 0 100%; }
+}
+@container (max-width: 640px) {
+  .rp-main.ca-page { padding: 12px; }
+  .ca-page-calls { height: auto; }
+  .ca-screen, .ca-parts { flex-direction: column; }
+  .ca-column { flex: none; }
+  .ca-hints { flex: none; height: 40vh; }
+  /* The same height while the agent writes and after, so nothing below moves. */
+  .ca-hints.ca-after { height: 60vh; }
+  .ca-on-board .ca-hints { flex: none; height: 75vh; }
+  .ca-fill { flex: none; height: 60vh; }
+  .ca-list { max-height: 40vh; }
+  /* The page scrolls as a whole here, and Stop stays in reach. */
+  .ca-bar { position: sticky; top: 0; z-index: 2; height: 168px; gap: 6px 12px; }
+  .ca-top { flex-wrap: wrap; }
+  .ca-mark { position: sticky; top: 0; z-index: 3; margin: 0; }
+  .ca-title { flex: 1 1 calc(100% - 90px); }
+  .ca-bar-text > [role="status"] { order: 0; -webkit-line-clamp: 3; min-height: 3.75rem; }
+  .ca-bar .ca-side-button, .ca-bar .ca-main-button { width: auto; flex: 1; }
+  /* During the call the room belongs to the hints: one row with the time, Hint now and Stop; a second one only for a problem. */
+  .ca-bar-on { height: auto; min-height: 60px; padding-block: 7px; }
+  .ca-bar-on .ca-title { flex: none; }
+  .ca-bar-on .ca-title input, .ca-bar-on .ca-bar-text > [role="status"]:not(.ca-problem) { display: none; }
+  .ca-bar-on .ca-bar-text > .ca-problem { order: 5; min-height: 0; }
+  .ca-bar-on + .ca-parts:not(.ca-on-board) .ca-hints { height: 56vh; }
+  .ca-bar-on + .ca-parts .ca-why { display: none; }
+}
+.ca-speech-model { align-items: flex-start; gap: 16px; }
+.ca-speech-model > .rp-grow { min-width: 0; white-space: normal; }

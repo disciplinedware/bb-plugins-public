@@ -1,0 +1,45 @@
+{
+  "version": "1.4.0",
+  "port": 38957,
+  "firstAnswerSeconds": 15,
+  "speechModels": [
+    {
+      "name": "parakeet-tdt-0.6b-v3",
+      "family": "parakeet",
+      "title": "Parakeet v3",
+      "note": "Tested in English, Russian and Spanish.",
+      "languages": ["Bulgarian", "Croatian", "Czech", "Danish", "Dutch", "English", "Estonian", "Finnish", "French", "German", "Greek", "Hungarian", "Italian", "Latvian", "Lithuanian", "Maltese", "Polish", "Portuguese", "Romanian", "Russian", "Slovak", "Slovenian", "Spanish", "Swedish", "Ukrainian"],
+      "address": "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/14bad591109f9512ad41f964d38c55b3c5d4a67e/",
+      "revision": "14bad591109f9512ad41f964d38c55b3c5d4a67e",
+      "files": [
+        { "name": "vocab.txt", "bytes": 93939, "sha256": "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d" },
+        { "name": "nemo128.onnx", "bytes": 138778, "sha256": "52a876971ab68a567d3654ae5790234601146ca2808381204e00fdc5b99a3c07" },
+        { "name": "decoder_joint-model.int8.onnx", "bytes": 23543873, "sha256": "4a4a463225c6fb65618ce2d26b4a38e825a372a170b7dcbc1cd23a3e6d6dc5b0" },
+        { "name": "encoder-model.int8.onnx", "bytes": 636386400, "sha256": "9aae7296cc0207f48dab8f983a8a359ec21cf7bdc224d0e70af1a817681cc441" }
+      ]
+    },
+    {
+      "name": "gigaam-multilingual-v2",
+      "family": "gigaam",
+      "title": "GigaAM Multilingual v2",
+      "note": "Better in Russian, also with English words in it. When people speak right after each other, it makes slightly more mistakes in English.",
+      "languages": ["Armenian", "Azerbaijani", "Bashkir", "Belarusian", "Dutch", "English", "French", "Georgian", "German", "Italian", "Kazakh", "Kyrgyz", "Polish", "Portuguese", "Romanian", "Russian", "Spanish", "Tajik", "Tatar", "Turkmen", "Uzbek"],
+      "address": "https://huggingface.co/istupakov/gigaam-multilingual-v2-onnx/resolve/39b9977f675ece233cb98c6a6aad03262bc47165/",
+      "revision": "39b9977f675ece233cb98c6a6aad03262bc47165",
+      "files": [
+        { "name": "multilingual_v2_rnnt_e2e_vocab.txt", "bytes": 40401, "sha256": "0d6873073f5ba056dcd2ecd57654f27ff84c2474c7b399b6d39a9dfecdf533f1" },
+        { "name": "multilingual_v2_rnnt_e2e_joint.int8.onnx", "bytes": 1775018, "sha256": "67cbbafbd22625012f25bce351add925f62cff7bfb7b73238676a5a57374cd92" },
+        { "name": "multilingual_v2_rnnt_e2e_decoder.int8.onnx", "bytes": 5999257, "sha256": "962c905310387da180527fc46c5ede8b603faf8877a30a7f5e1a60236dfdb52e" },
+        { "name": "multilingual_v2_rnnt_encoder.int8.onnx", "bytes": 796124069, "sha256": "dc27136594f12c6584ce9f71e24a09c915056586fb4fdcf124044fd237e3b5cf" }
+      ]
+    }
+  ],
+  "voices": {
+    "address": "https://huggingface.co/onnx-community/Nemotron-3-Diarization-ONNX/resolve/353b6f8ad2cac3580e982d7fbdf0a010786b0406/onnx/",
+    "revision": "353b6f8ad2cac3580e982d7fbdf0a010786b0406",
+    "files": [
+      { "name": "model.onnx", "bytes": 303466, "sha256": "12a7c98fc1ee6ec98ea728c7ffd9fcf6b245f3c9c1ea9f7c2a7cc47c023e3f9d" },
+      { "name": "model.onnx_data", "bytes": 398184448, "sha256": "c293d9b5930eb9f6172f095ced052c0d1bbdbeb2594a115497583ca209b1dbd6" }
+    ]
+  }
+}

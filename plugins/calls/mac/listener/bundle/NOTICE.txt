@@ -1,0 +1,19 @@
+Calls uses the work of others:
+
+Parakeet TDT 0.6b v3, a speech model by NVIDIA (https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), licensed under CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). Calls downloads the version converted to ONNX and reduced to 8 bits by
+Ilya Stupakov (https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx).
+
+GigaAM Multilingual v2, a speech model by the GigaAM team of Sber (https://huggingface.co/ai-sage/GigaAM-Multilingual-v2),
+MIT License. Calls downloads the version converted to ONNX and reduced to 8 bits by Ilya Stupakov
+(https://huggingface.co/istupakov/gigaam-multilingual-v2-onnx), when you choose it.
+
+Nemotron 3 Diarization, a model by NVIDIA that tells voices apart, licensed under the OpenMDW License 1.1
+(https://openmdw.ai/license/1-1/). Calls downloads the version converted to ONNX by the ONNX Community
+(https://huggingface.co/onnx-community/Nemotron-3-Diarization-ONNX).
+
+ONNX Runtime by Microsoft, MIT License: onnxruntime-LICENSE.txt and onnxruntime-ThirdPartyNotices.txt in this folder.
+
+purego by The Ebitengine Authors, Apache License 2.0: purego-LICENSE.txt in this folder.
+
+The Go libraries by The Go Authors, BSD 3-Clause License: go-LICENSE.txt in this folder.

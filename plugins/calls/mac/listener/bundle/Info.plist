@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key><string>com.disciplinedware.calls</string>
+	<key>CFBundleName</key><string>Calls</string>
+	<key>CFBundleDisplayName</key><string>Calls</string>
+	<key>CFBundleExecutable</key><string>calls</string>
+	<key>CFBundleIconFile</key><string>Calls</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>VERSION</string>
+	<key>CFBundleVersion</key><string>VERSION</string>
+	<key>LSMinimumSystemVersion</key><string>14.2</string>
+	<key>LSUIElement</key><true/>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>NSMicrophoneUsageDescription</key><string>Turns your voice into text between Start and Stop. The sound stays on this Mac.</string>
+	<key>NSAudioCaptureUsageDescription</key><string>Turns the voices of the others on a call into text between Start and Stop. The sound stays on this Mac.</string>
+	<key>NSLocalNetworkUsageDescription</key><string>Sends the text of a call to your BB.</string>
+</dict>
+</plist>

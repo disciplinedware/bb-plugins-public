@@ -1,0 +1,13 @@
+{
+  "about": "An invented call for the replay test: lines as the page reports them, in seconds from the start of the call. No real person or company.",
+  "plan": "- Their current process\n- Workshop price\n3. Next step and date",
+  "lines": [
+    { "speaker": "user", "at": 5, "text": "Thanks for joining. How do you review your agents' actions today?" },
+    { "speaker": "them", "at": 12, "text": "Mostly by hand. Two engineers read the logs every morning." },
+    { "speaker": "user", "at": 20, "text": "So a mistake can stay unseen for a day." },
+    { "speaker": "them", "at": 26, "text": "Yes, and that worries our security team." },
+    { "speaker": "them", "at": 40, "text": "What would a workshop cost us for three teams?" },
+    { "speaker": "user", "at": 41, "text": "What would a workshop cost us for three teams" },
+    { "speaker": "user", "at": 48, "text": "It depends on the number of agents. Let me send you the options." }
+  ]
+}

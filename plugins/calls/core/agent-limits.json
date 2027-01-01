@@ -1,0 +1,81 @@
+{
+  "disableAllHooks": false,
+  "env": {
+    "ENABLE_TOOL_SEARCH": "false"
+  },
+  "permissions": {
+    "deny": [
+      "Skill",
+      "Agent",
+      "Task",
+      "Bash",
+      "BashOutput",
+      "KillShell",
+      "Edit",
+      "Write",
+      "Read",
+      "NotebookEdit",
+      "Glob",
+      "Grep",
+      "WebFetch",
+      "WebSearch",
+      "TodoWrite",
+      "AskUserQuestion",
+      "EnterPlanMode",
+      "ExitPlanMode",
+      "EnterWorktree",
+      "ExitWorktree",
+      "Monitor",
+      "Workflow",
+      "SendMessage",
+      "ListAgents",
+      "TaskStop",
+      "TaskOutput",
+      "TaskCreate",
+      "TaskGet",
+      "TaskList",
+      "TaskUpdate",
+      "CronCreate",
+      "CronDelete",
+      "CronList",
+      "ScheduleWakeup",
+      "PushNotification",
+      "RemoteTrigger",
+      "ReportFindings",
+      "ListMcpResourcesTool",
+      "ReadMcpResourceTool",
+      "ReadMcpResourceDirTool",
+      "McpTaskCheck",
+      "SavePlugin",
+      "SendToProject",
+      "SendToProjectContext",
+      "advisor",
+      "mcp__claude-code-remote",
+      "mcp__bb-bridge__bb_workflow_run",
+      "mcp__bb-bridge__update_environment_directory"
+    ]
+  },
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "grep -c '<calls-filtered-KEY/>' > /dev/null || { : > \"${CLAUDE_PROJECT_DIR:-.}/.claude/refused\"; echo 'The output filter of Calls does not run, so the agent of this call gets no message.' >&2; exit 2; }"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^(?!mcp__bb-bridge__(show_hint|sort_hints|write_outline|mark_topic|set_plan|name_call|name_person|set_next_steps|write_result|look_up|search_sources|read_source|read_skill|read_material|call_transcript)$).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'The agent of a call may not use this tool.' >&2; exit 2"
+          }
+        ]
+      }
+    ]
+  }
+}

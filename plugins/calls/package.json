@@ -1,0 +1,63 @@
+{
+  "name": "bb-plugin-calls",
+  "version": "1.2.0",
+  "description": "A live assistant for your calls: speech to text on your own computer, short hints from a BB agent while you talk, and one folder of notes per call.",
+  "keywords": [
+    "bb-plugin",
+    "calls",
+    "meetings",
+    "speech-to-text",
+    "transcription",
+    "assistant"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/disciplinedware/bb-plugins-public.git",
+    "directory": "plugins/calls"
+  },
+  "type": "module",
+  "engines": {
+    "bb": ">=0.52",
+    "bbPluginSdk": ">=0.6.157"
+  },
+  "bb": {
+    "name": "Calls",
+    "description": "A live assistant for your calls: prepares them with you, writes down what is said, and shows short hints while you talk.",
+    "branding": {
+      "icon": "./assets/icon.svg"
+    },
+    "server": "./server.ts",
+    "app": "./app.tsx",
+    "skills": [
+      "skills"
+    ]
+  },
+  "dependencies": {
+    "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@get-bb/plugin-sdk": "0.6.157",
+    "@huggingface/transformers": "4.3.2",
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "better-sqlite3": "^12.0.0",
+    "cron-parser": "^5.5.0",
+    "esbuild": "0.28.2",
+    "hono": "^4.11.9",
+    "tsx": "^4.23.15",
+    "typescript": "^5.7.0"
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts",
+    "build": "bb plugin build",
+    "build-speech": "node scripts/build-speech.mjs"
+  },
+  "bbMarketplace": {
+    "category": "tasks-and-workflows"
+  }
+}

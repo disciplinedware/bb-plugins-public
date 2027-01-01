@@ -15,8 +15,6 @@ export const askFrom = (have: readonly unknown[]): number => Math.max(0, have.le
 /** `given` are the server's entries from number `from` on; the ones before it stay as the page has them. */
 export const joined = (have: readonly Entry[], from: number, given: readonly Entry[]): Entry[] => [...have.slice(0, from), ...given];
 
-export { harmless } from "../filter/plain.mjs";
-
 type Said = Pick<Line, "speaker" | "start" | "text">;
 /** By speaker and second, never by the words: the dictionary changes them, and the first row of a line that two people said holds only a part. */
 const same = (own: Said, entry: Entry) => entry.who === own.speaker && entry.at === Math.floor(own.start);

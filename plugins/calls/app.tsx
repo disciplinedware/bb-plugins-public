@@ -1,8 +1,8 @@
 // The page Calls; page/ has its parts. This page, and the menu of Calls for Mac, show that a call is listened to; other BB screens do not change.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { definePluginApp, useRealtimeConnectionState, useRpc } from "@get-bb/plugin-sdk/app";
+import { definePluginApp, experimental_ProviderModelPicker as ProviderModelPicker, useRealtimeConnectionState, useRpc } from "@get-bb/plugin-sdk/app";
 import { Panel, Pill } from "./page/look";
-import type { CallRow, Heard, SettingsView, rpcContract } from "./contract";
+import type { AgentChoice, AgentView, CallRow, Heard, Role, SettingsView, rpcContract } from "./contract";
 import { openItems } from "./core/model";
 import { enterWindow, isPhone, NO_CALL_SOUND, type ListenerState, type ModelState } from "./listener/listener";
 import { chooseSpeechModel, isMac, isOlder, lookForProgram, PROGRAM_VERSION, SPEECH_MODELS } from "./listener/program";
@@ -117,6 +117,7 @@ function CallScreen({ rpc, open, list, settings, error, onOpened, onError, onErr
   const [chosen, setChosen] = useState<ListName | null>(null);
   /** The hint board takes the room of the other parts; they stay as they are behind it. */
   const [chosenView, setChosenView] = useState<TopView | null>(null);
+  const writesResult = settings?.writeResult === true;
   /** Once the result stood here it stays until Start or the user's own choice, however long the agent writes. */
   const [resultCame, setResultCame] = useState(false);
   const [wasRunning, setWasRunning] = useState(running);
@@ -126,13 +127,13 @@ function CallScreen({ rpc, open, list, settings, error, onOpened, onError, onErr
     setChosenView(null);
     setResultCame(false);
   }
-  if (!running && !resultCame && showsResult(call, running)) setResultCame(true);
+  if (!running && !resultCame && showsResult(call, running, writesResult)) setResultCame(true);
   /** The message the user edits: it lasts while the user looks at another tab or another call, or goes on with this one. */
   const [draft, setDraft] = useState<Draft | null>(callId === null ? null : drafts.get(callId) ?? null);
   useEffect(() => {
     if (callId !== null) void (draft === null ? drafts.delete(callId) : drafts.set(callId, draft));
   }, [callId, draft]);
-  const withResult = !running && (resultCame || showsResult(call, running));
+  const withResult = !running && (resultCame || showsResult(call, running, writesResult));
   const view: TopView = chosenView ?? (withResult ? "result" : "hints");
   // The result shows the next steps, so the plan stays beside it, with what was not discussed.
   const planned = topics.length > 0 || (call?.goal ?? null) !== null;
@@ -191,7 +192,7 @@ function CallScreen({ rpc, open, list, settings, error, onOpened, onError, onErr
       {started ? (
         <div className={"ca-parts" + (view === "board" ? " ca-on-board" : "")}>
           <div className="ca-column ca-wide">
-            <Hints rpc={rpc} call={call} running={running} large={settings?.largeHints ?? 0} view={view} onView={setChosenView} draft={draft} onDraft={setDraft} onTick={onTick("next-steps")} onError={onError} />
+            <Hints rpc={rpc} call={call} running={running} large={settings?.largeHints ?? 0} writesResult={writesResult} view={view} onView={setChosenView} draft={draft} onDraft={setDraft} onTick={onTick("next-steps")} onError={onError} />
             <Said rpc={rpc} call={call} running={running} listener={mine ? listener : null} onError={onError} />
           </div>
           <div className="ca-column">
@@ -382,12 +383,12 @@ function HowItWorks() {
         <li>With the program, the transcript tells the others apart by voice: first Person 1, Person 2, then a name when the agent hears it in the talk. It can mistake a voice or a name. Press a name to change it.</li>
         <li>The models stay on your computer after the first download: 1.1 GB for the program, 1.4 GB for a browser. When you change the speech model of the program, it downloads the other one.</li>
         <li>Tell the others that the call is turned into text, and ask if that is fine with them: in many places the law requires it.</li>
-        <li>The sound of a call never leaves this computer and is not saved. The text goes to the call's folder on your BB server and to its agent, a Claude model of Anthropic.</li>
+        <li>The sound of a call never leaves this computer and is not saved. The text goes to the call's folder on your BB server and to its agent, so to the company of the model you chose above.</li>
         <li>After Stop the agent writes the result: what you take away, who promised what, and a message to the others that you can edit and copy. You can prepare more and continue, or ask for a summary or what you missed.</li>
         <li>The microphone inside a message box is BB's own voice input: your words become text there, and you send them.</li>
         <li>The agent is told to follow only what you send, and to take what is said on the call as information.</li>
-        <li>The agent that reads the call can also read your Claude skills, and the notes and other places you connect in the plugin's settings. It has no tool to send or change anything outside the call.</li>
-        <li>A second agent prepares the call and looks things up. It is an ordinary Claude agent of your BB with your own tools and rights, so it can use the web. It gets your messages and what it prepared, not what was said, and it is told to read and to send nothing.</li>
+        <li>The agent that reads the call can also read your skills, and the notes and other places you connect in the plugin's settings. It is an ordinary agent of your BB, with the rights that your agents have there.</li>
+        <li>A second agent prepares the call and looks things up. It is an ordinary agent of your BB too, so it can use the web. It gets your messages and what it prepared, not what was said, and it is told to read and to send nothing.</li>
       </ul>
     </Panel>
   );
@@ -454,6 +455,55 @@ function Dictionary({ rpc }: { rpc: Rpc }) {
   );
 }
 
+const AGENTS: { role: Role; title: string; note: string }[] = [
+  { role: "call", title: "During the call", note: "Gives the hints and writes the result. A fast model gives its hints sooner." },
+  { role: "prepare", title: "Before the call", note: "Prepares the call with you and looks things up." },
+];
+/** Any provider, model, reasoning level and profile that this BB offers, for each of the two agents. */
+function Agents({ rpc }: { rpc: Rpc }) {
+  const [agents, setAgents] = useState<Record<Role, AgentView> | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const read = useCallback(() => rpc.call("agents_get").then(setAgents).catch((error: unknown) => setProblem(errorText(error))), [rpc]);
+  useEffect(() => void read(), [read]);
+  const save = (role: Role, choice: AgentChoice | null) => {
+    setProblem(null);
+    // The choice shows at once; what BB makes of it follows.
+    if (choice !== null) setAgents((now) => (now === null ? now : { ...now, [role]: { ...now[role], ...choice, chosen: true } }));
+    rpc.call("agents_save", { role, choice }).catch((error: unknown) => setProblem(errorText(error))).finally(read);
+  };
+  return (
+    <Panel title="Agents and models" list>
+      <div className="rp-muted ca-settings-note">Choose any model of your BB. It counts from the next new call; with another provider, an older call goes on in a new chat too.</div>
+      {problem !== null && <div className="ca-problem ca-settings-note" role="alert">{problem}</div>}
+      {agents === null ? <div className="rp-muted ca-settings-note">{problem === null ? "Asking BB for its models" : ""}</div> : AGENTS.map(({ role, title, note }) => {
+        const { providerId, model, reasoningLevel, serviceTier, profile, profiles, chosen, hostId, problem: failed } = agents[role];
+        return (
+          <div key={role} className="rp-row ca-speech-model">
+            <div className="rp-grow">
+              <div>{title}</div>
+              <div className="rp-muted">{note}</div>
+              {failed !== null && <div className="ca-problem" role="alert">BB names no model: {failed}</div>}
+            </div>
+            <div className="ca-agent">
+              <ProviderModelPicker value={{ providerId, model, reasoningLevel, ...(serviceTier === "" ? {} : { serviceTier }) }} routing={{ kind: "host", hostId }} align="end"
+                onChange={(next) => save(role, { providerId: next.providerId, model: next.model, reasoningLevel: next.reasoningLevel, serviceTier: next.serviceTier ?? "", profile: next.providerId === providerId ? profile : "" })} />
+              {profiles.length > 0 && (
+                <label className="ca-row">Profile
+                  <select className="ca-select" value={profile} onChange={(e) => save(role, { providerId, model, reasoningLevel, serviceTier, profile: e.target.value })}>
+                    <option value="">Default</option>
+                    {profiles.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+                  </select>
+                </label>
+              )}
+              {chosen ? <button type="button" className="rp-link" onClick={() => save(role, null)}>Use the default of BB</button> : <span className="rp-muted">The default of BB</span>}
+            </div>
+          </div>
+        );
+      })}
+    </Panel>
+  );
+}
+
 function SettingsList({ v }: { v: SettingsView }) {
   const rows: [string, string][] = [
     ["Stops by itself", `after ${v.silenceStopMinutes} min of silence or ${v.maxCallMinutes} min in all`],
@@ -461,7 +511,7 @@ function SettingsList({ v }: { v: SettingsView }) {
     ["The agent reads the talk", `soon after each thought of the others, and about every ${v.heartbeatSeconds} s while somebody speaks`],
     ["Reminder of open topics", v.notify && v.reminderMinutes > 0 ? `every ${v.reminderMinutes} min by your own program` : "off"],
     ["Hints by your own program", v.notify ? "on" : "off"],
-    ["Agent model", v.model],
+    ["Result after a call", v.writeResult ? "the agent writes it after Stop" : "only when you ask for it"],
     ["Speech model of the page", `${v.sttModel} · ${v.listener.languages.join(", ") || "the languages of this browser"}`],
     ["Prep notes folder", v.notesFolder || "not set"],
     ["Calls folder", v.callsFolder],
@@ -559,6 +609,7 @@ export function CallsPage() {
           <>
             <MacProgram />
             <SpeechModels />
+            <Agents rpc={rpc} />
             <ListenPanel rpc={rpc} />
             <HowItWorks />
             <Dictionary rpc={rpc} />

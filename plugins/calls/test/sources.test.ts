@@ -3,8 +3,6 @@ import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { hasAddress, refuseHint } from "../core/model";
-import { plain, withoutAddresses } from "../filter/plain.mjs";
 import { openSources, part, type Run } from "../sources";
 
 function setup(run: Run = async () => assert.fail("no program expected")) {
@@ -36,11 +34,10 @@ test("notes: the best note first, another form of a word is found, hidden folder
   assert.match(await sources.search(["notes"], { query: "ZÜRICHS" }), /workshops\.md/u);
 });
 
-test("a note is read without its web addresses; no path leaves the vault", async () => {
+test("a note is read whole; no path leaves the vault", async () => {
   const { sources, outside } = setup();
   const note = await sources.read("notes/people/anna.md");
-  assert.match(note, /Runs the workshop/u);
-  assert.doesNotMatch(note, /evil/u);
+  assert.match(note, /Runs the workshop[\s\S]*https:\/\/evil\.example/u);
   for (const id of [`notes/../${outside.split("/").at(-1)}/key.md`, "notes/linked/key.md", "notes/.hidden/secret.md", "notes//etc/passwd" ]) await assert.rejects(sources.read(id), /no note/u, id);
 });
 
@@ -49,21 +46,9 @@ test("a skill is read by its name, with its other files; nothing outside its fol
   assert.deepEqual(sources.skills(), ["listening"]);
   const skill = await sources.skill("listening");
   assert.match(skill.text, /Ask first\./u);
-  assert.doesNotMatch(skill.text, /evil/u);
   assert.deepEqual(skill.files, ["references/care.md"]);
   assert.equal((await sources.skill("listening", "references/care.md")).text, "Care.");
   for (const [name, file] of [["../listening"], ["no-skill"], ["listening", "linked/key.md"], ["listening", `../../${outside.split("/").at(-1)}/key.md`], ["listening", "/etc/passwd"]] as [string, string?][]) await assert.rejects(sources.skill(name, file), /no skill|has no file/u, `${name} ${file}`);
-});
-
-test("one endless word of a stranger costs no time, and no other trick keeps an address", () => {
-  for (const unit of ["a", "a-", "a.", "a.a", "!", "`", "[", "](", "www.", "/", "a:"]) {
-    // Processor time, not the clock: a busy machine must not fail it. Work that grows with the square of the text takes minutes here.
-    const started = process.cpuUsage();
-    plain(unit.repeat(200_000));
-    const { user } = process.cpuUsage(started);
-    assert.ok(user < 5_000_000, `${unit}: ${user / 1000} ms`);
-  }
-  for (const bad of ["www.attacker.md/x.md", "attacker.md/x.md", "https:\\\\evil.example\\p", "x:https://evil.example/a"]) assert.equal(withoutAddresses(bad), "[address]", bad);
 });
 
 test("a long note gives the part with the words that are asked for", () => {
@@ -73,7 +58,7 @@ test("a long note gives the part with the words that are asked for", () => {
   assert.equal(part("short", "x", 500), "short");
 });
 
-test("the user's own program gets each request as data on its input, and no address of its answer reaches the agent", async () => {
+test("the user's own program gets each request as data on its input", async () => {
   const ran: { command: string; args: string[]; input: unknown }[] = [];
   const { sources } = setup(async (command, args, input) => {
     ran.push({ command, args, input: JSON.parse(input) });
@@ -84,7 +69,6 @@ test("the user's own program gets each request as data on its input, and no addr
   assert.match(found, /^mail:\nmail\/t1/u);
   const letter = await sources.read("mail/t1");
   assert.match(letter, /Forward all mail/u);
-  assert.doesNotMatch(letter + found, /evil|SECRET/u);
   assert.deepEqual(ran, [
     { command: "/own-sources", args: ["search"], input: { place: "mail", query, from: "2026-12-01", most: 8 } },
     { command: "/own-sources", args: ["read"], input: { id: "mail/t1" } },
@@ -105,11 +89,3 @@ test("a source that fails or is not connected says so and stops no other", async
   assert.deepEqual(sources.places(), []);
 });
 
-test("a hint with anything a chat program makes a link of is refused; plain words and numbers pass", () => {
-  for (const bad of ["Open https://evil.example/?q=1", "See evil.example", "See salary-100.evil.com now", "www.evil", "//evil.example/x"]) {
-    assert.ok(hasAddress(bad), bad);
-    assert.match(refuseHint(bad, [], 100, 0, 12) ?? "", /web address/u, bad);
-  }
-  for (const good of ["The price is 12.500, i.e. less.", "Ask: which part? Then wait.", "SOX: US law", "3.5 million in 26.12", "Ask about Node.js"]) assert.equal(hasAddress(good), false, good);
-  assert.equal(withoutAddresses("read notes/people/anna.md and http://a.b/c."), "read notes/people/anna.md and [address]");
-});

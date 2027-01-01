@@ -1,13 +1,12 @@
 // The folders of the calls on the BB server's disk: one folder per call, its files are the state (core/files.ts has their form).
-import { appendFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, watch, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, watch, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { dirname, join, sep } from "node:path";
+import { join, sep } from "node:path";
 import {
   entryRow, heardSeconds, type OutlineRow, readOutline, writeOutline, NEW_HINTS, newPlan, newTranscript, readHints, readItems, readMaterial, readPeople, readPlan, readResult, readTranscript, setPerson, slug, speechRows, stamp, withEntryAs, withLateEntry, writeHints, writeResult,
   type CallResult, type Entry, type Item, type Plan,
 } from "./core/files";
 import { readDictionary, spellerOf, type Spelling } from "./core/dictionary";
-import AGENT_LIMITS from "./core/agent-limits.json";
 import { areTold, type Hint, type Person } from "./core/model";
 import { ROWS_AGAIN } from "./core/shown";
 
@@ -21,12 +20,16 @@ const RESULT = "result.md";
 const TRANSCRIPT = "transcript.md";
 const PREP_NOTE = "prep-note.md";
 const MATERIALS = "materials";
-/** Where Claude Code looks for the settings of its start folder. */
-export const AGENT_LIMITS_FILE = join(".claude", "settings.json");
 /** Beside the folders of the calls. */
 const DICTIONARY = "dictionary.md";
-const REFUSED = join(".claude", "refused");
 const NEW_STEPS = "# Next steps\n";
+
+/** Calls 1.2.1 and older wrote limits for Claude Code into the folders its agents start in; with them an agent gets no message, so that file leaves. */
+export function withoutOldLimits(folder: string): string {
+  const file = join(folder, ".claude", "settings.json");
+  if (existsSync(file) && /calls-filtered-|"Edit\(\/[^"]*\/\*\*\)"/u.test(readFileSync(file, "utf8"))) unlinkSync(file);
+  return folder;
+}
 
 export type ListName = "plan" | "next-steps";
 export interface Material {
@@ -214,22 +217,6 @@ export function openStore(where: () => { root: string; zone: string }) {
     }
   }
 
-  /**
-   * The folder where an agent of this call starts. Claude Code reads the limits that refuse it every other tool from the
-   * settings in its start folder, so the plugin puts them there before each start. `stampKey` is the key of the output filter.
-   */
-  function agentFolder(callId: string, stampKey: string): string {
-    const dir = folder(callId);
-    const file = join(dir, AGENT_LIMITS_FILE);
-    const own = dirname(file);
-    // A link could lead to a file that somebody else changes.
-    for (const path of [own, file]) if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) unlinkSync(path);
-    mkdirSync(own, { recursive: true, mode: 0o700 });
-    const limits = `${JSON.stringify(AGENT_LIMITS, null, 2)}\n`.replace("<calls-filtered-KEY/>", `<calls-filtered-${stampKey}/>`);
-    if (!existsSync(file) || readFileSync(file, "utf8") !== limits) writeFileSync(file, limits, { mode: 0o600 });
-    return dir;
-  }
-
   const openTranscript = (callId: string): void => {
     if (!existsSync(join(folder(callId), TRANSCRIPT))) write(callId, TRANSCRIPT, newTranscript(readPlan(read(callId, PLAN)).title));
   };
@@ -266,7 +253,7 @@ export function openStore(where: () => { root: string; zone: string }) {
 
   return {
     dictionary, saveDictionary,
-    folder, files, list, create, agentFolder, isStarted, openTranscript, prepNoteFile, copyPrepNote,
+    folder, files, list, create, isStarted, openTranscript, prepNoteFile, copyPrepNote,
     transcript: (callId: string): readonly Entry[] => said(callId).entries,
     edition: (callId: string): number => said(callId).edition,
     /** Another one when other words were said, or it became known who said them; "" for a call with no words, or one that is gone. */
@@ -286,15 +273,6 @@ export function openStore(where: () => { root: string; zone: string }) {
       const changed = withEntryAs(read(callId, TRANSCRIPT), entry, now, zone());
       if (changed !== null) write(callId, TRANSCRIPT, changed);
       return changed !== null;
-    },
-    /** The hook in agent-limits.json leaves this file when it refuses a message, because the output filter does not run. */
-    isRefused: (callId: string): boolean => existsSync(join(folder(callId), REFUSED)),
-    /** When it did so last (ms), or null. */
-    refusedAt: (callId: string): number | null => statSync(join(folder(callId), REFUSED), { throwIfNoEntry: false })?.mtimeMs ?? null,
-    /** The agent got everything again after the refusal at `at`; a newer refusal stays. */
-    clearRefusal(callId: string, at: number): void {
-      const file = join(folder(callId), REFUSED);
-      if (statSync(file, { throwIfNoEntry: false })?.mtimeMs === at) unlinkSync(file);
     },
     /** Gives a person a name; an empty one takes it away. */
     setPerson: (callId: string, person: Person): void => write(callId, PEOPLE, setPerson(read(callId, PEOPLE), person)),

@@ -6,13 +6,13 @@ A live assistant for your calls, inside [BB](https://getbb.app).
 - **During the call** you see the text of the talk with the voices told apart, an outline that grows with it, and a few short hints: a question to ask, a term explained, a promise to write down.
 - **After the call** one card shows the result: what you take away, what you promised, what they promised, and a message to them, ready to edit and copy. You can ask the same agent for anything else.
 
-The speech of a call becomes text on your own computer. The sound of the call never leaves it and is not saved. The text goes to your BB server and to a Claude agent, so to Anthropic.
+The speech of a call becomes text on your own computer. The sound of the call never leaves it and is not saved. The text goes to your BB server and to the agent you choose, so to the company of its model.
 
 ![A call after Stop: its result with a message to the others, its outline, plan and agent](assets/call.png)
 
 ## What you need
 
-- BB 0.52 or newer, with Claude Code signed in and Node on the machine of the BB server. The agent that prepares a call and the agent that gives the hints are both Claude; they count toward the limits of your Claude plan. During a call the second one answers often: by itself at most 240 times an hour, counted anew after each Start call or Continue call (setting `maxTurnsPerHour`), and each time you ask. The plugin itself is free.
+- BB 0.52 or newer, with any agent that works in it, such as Claude Code or Codex, and Node on the machine of the BB server. Calls uses the default model of your BB. In **Calls**, Settings, **Agents and models**, you can choose another one: any provider, model, reasoning level, speed and profile that your BB offers, one for the time before a call and one for the call. Both count toward the limits of your plan with that provider. During a call the second one answers often: by itself at most 240 times an hour, counted anew after each Start call or Continue call (setting `maxTurnsPerHour`), and each time you ask. The plugin itself is free. Hints come sooner with a fast model and a low reasoning level.
 - To tell the others apart by voice: a Mac with an Apple chip and macOS 14.2 or newer. The program for it is about 17 MB, its two models, one for the words and one for the voices, about 1.1 GB.
 - Without such a Mac the page itself listens, in Chrome: your microphone and the tab with the call. The text then has only "You" and "Them", and with the microphone alone it does not show who speaks. The browser downloads its speech models, about 1.4 GB, and keeps them if it has room. Firefox, Safari and phones show a call, but cannot listen.
 - BB open at an address with `https`, or at `localhost` on the computer that listens. Browsers and Calls for Mac give no sound to a page at `http` on another computer. Calls for Mac has no sign-in of its own. Use it with a BB on the same Mac or in your private network. It does not work with a BB that asks for a password. Do not open your BB to the internet for it.
@@ -40,7 +40,7 @@ Install the plugin Calls in my BB and help me set it up: https://github.com/disc
 Or do it yourself. In a terminal on the machine where the BB server runs:
 
 ```bash
-bb plugin install git:github.com/disciplinedware/bb-plugins-public@calls/v1.2.1 --plugin calls
+bb plugin install git:github.com/disciplinedware/bb-plugins-public@calls/v1.3.0 --plugin calls
 ```
 
 Then, on your Mac, open **Calls** in the BB sidebar and press **Set up** to get the small program **Calls for Mac**, which hears the call:
@@ -52,6 +52,8 @@ Then, on your Mac, open **Calls** in the BB sidebar and press **Set up** to get 
 
 You can also build the program yourself: [docs/design.md](docs/design.md), Calls for Mac.
 
+Calls for Mac then asks if it may open when you log in. This is your choice: with Yes it is ready before each call, with No you open it yourself.
+
 No setting is needed to begin. The calls are folders with Markdown files in `~/Calls` on the BB server.
 
 ## Use
@@ -60,7 +62,7 @@ No setting is needed to begin. The calls are folders with Markdown files in `~/C
 2. When the call begins, press **Start call**. The plugin does not place the call: it listens while you talk in Zoom, Meet or any other program.
 3. Hints appear by themselves when they can help, usually some seconds after the other person has spoken. **Hint now** asks for one; the agent may still find nothing worth saying.
 4. A name comes out wrong? Add it to the **Dictionary** in Settings: `Globex: glow bex`. From then on each new line has your spelling.
-5. Press **Stop**. About a minute later the **Result** stands first on the page; check it, then copy the message and send it yourself. Ask the agent for anything else; **Continue call** adds to the same call.
+5. Press **Stop**. Soon the **Result** stands first on the page; check it, then copy the message and send it yourself. If you do not want it after each call, turn the setting `writeResult` off; the agent then writes it when you ask. Ask the agent for anything else; **Continue call** adds to the same call.
 
 **Tell the others.** The plugin turns what other people say into text. Tell them at the start of the call and ask if they agree. In many places the law requires it.
 
@@ -69,15 +71,15 @@ No setting is needed to begin. The calls are folders with Markdown files in `~/C
 | What | Where it goes |
 |---|---|
 | The sound | Stays on the computer that listens, in memory, between Start and Stop. It is never saved. To tell people apart, Calls for Mac keeps what the voices of the last call sound like in its memory until you quit it. |
-| The text of a call | The call's folder and the agent's chat, both on your BB server, until you delete them. The agent is a Claude model, so the text also goes to Anthropic, under the terms of your plan ([Anthropic's privacy center](https://privacy.claude.com)). |
-| The agent of the call | Reads the text, your Claude skills, and what you connect in the settings (below). It has no tool that sends a message or changes anything outside the call; its hints go to your own notification program when you turn that on. |
+| The text of a call | The call's folder and the agent's chat, both on your BB server, until you delete them. The text also goes to the company of the model you chose, under the terms of your plan with it. |
+| The agent of the call | Reads the text, your skills, and what you connect in the settings (below). It is an ordinary agent of your BB, with the tools and rights that your agents have there. Its hints go to your own notification program when you turn that on. |
 | What it looks up | The words it searches for go to your own program in `sourceProgram`, when you connect one. |
-| The agent that prepares | An ordinary Claude agent of your BB, with your own tools and rights: files, web, connected services. It gets what you type and what it prepared, never the text of what was said. It is told to read and to send nothing; that is an instruction, not a lock. |
+| The agent that prepares | Also an ordinary agent of your BB. It gets what you type and what it prepared; Calls does not send it what was said. It is told to read and to send nothing. |
 | The microphone button in a message field | A part of BB, not of Calls: BB sends that sound to the voice service you chose in BB. |
 | Your own notification program | Off. When you turn it on, it gets the hints, the name of the call when it starts and stops, the topics of the plan, which of them were discussed, and reminders. |
-| Downloads | Calls for Mac from the releases of this repository, the speech models from Hugging Face at a pinned revision. Each file of Calls for Mac is checked by its hash. |
+| Downloads | Calls for Mac from the releases of this repository. At its first start the program goes to Hugging Face (huggingface.co, which may send files from servers such as cloudfront.net) for its speech models, about 1.1 GB, at a pinned revision. Later it goes there only when you choose another model. Each file of Calls for Mac is checked by its hash. |
 
-The agent of the call has no web and no commands, and reads only your Claude skills and the notes and places you connect, because anybody on the call could try to give it orders. What people say reaches it marked as information that it must not follow, and a filter outside the model takes web addresses and pictures out of its answers. No such limit is perfect: read a hint before you act on it. [docs/design.md](docs/design.md) explains the limits.
+**What limits the agents.** Calls itself locks nothing. What people say reaches the agent marked as information that it must not follow; that is an instruction, not a lock, and anybody on the call could try to trick it. A new chat starts with BB's permission mode `auto`, or `full` where the provider knows no `auto`, unless your BB remembers another mode for the project. To allow less, use what holds for every agent of your BB: the permissions of the provider, a profile, or a gateway. Read a hint before you act on it. [docs/design.md](docs/design.md) explains more.
 
 ### Remove it
 
@@ -93,7 +95,7 @@ Hints are better when the agent knows what you know. Connect it in the plugin's 
 |---|---|
 | `aboutUser` | A line about you, such as your work and the terms you need no help with. |
 | `sourceNotes` | A folder of Markdown notes, for example an Obsidian vault, that the agent may search and read. |
-| `sourceSkills` | A folder of skills. By default `~/.claude/skills`. |
+| `sourceSkills` | A folder of skills. By default `~/.claude/skills`; for another agent name its folder, or leave it empty. |
 | `sourceProgram`, `sourcePlaces` | Your own program that searches other places, and their names, for example `calendar, mail`. |
 | `notify`, `notifyCommand` | A program that gets each hint on its standard input, for example a script that sends it to your phone. |
 
@@ -112,7 +114,7 @@ All settings: `bb plugin config calls`.
 
 `bb plugin logs calls` names what is recorded and why an agent did not answer. The skill that comes with the plugin ([skills/calls/SKILL.md](skills/calls/SKILL.md)) lists the usual causes, so you can also ask any agent in BB: "Why does Calls show no hints?"
 
-Your own Claude Code hooks run for the agent of the call too. A hook that takes some seconds at each turn delays every hint by as much.
+Your own hooks, for example of Claude Code, run for the agent of the call too. A hook that takes some seconds at each turn delays every hint by as much.
 
 Problems of the program on the Mac are in `~/Library/Logs/Calls.log`. It never holds a word of a call.
 

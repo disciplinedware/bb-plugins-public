@@ -253,3 +253,5 @@ a.rp-btn { text-decoration: none; }
 }
 .ca-speech-model { align-items: flex-start; gap: 16px; }
 .ca-speech-model > .rp-grow { min-width: 0; white-space: normal; }
+.ca-agent { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 60%; }
+.ca-select { max-width: 220px; padding: 2px 6px; font: inherit; color: inherit; background: var(--background); border: 1px solid var(--border); border-radius: 6px; }

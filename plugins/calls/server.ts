@@ -1,27 +1,24 @@
 // The server part of Calls. The page listens (listener/) and sends lines of text; this part writes them into the call's folder
 // (store.ts), wakes the call's agent (a BB thread) on a trigger, and gives the agent the tools that change the files.
-import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { cliCommand, defineCli, type BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
-import { heardSchema, rpcContract, type CallRow, type Heard } from "./contract";
+import { heardSchema, rpcContract, type AgentChoice, type AgentView, type CallRow, type Heard, type Role } from "./contract";
 import { entryRow, formatOutline, isSpeech, readStamp, isTimeName, namedTitle, readOutline, readPlanText, setDone, setGoal, setItems, setTitle, stamp, stepOf, stepText, weekdayStamp, typedItems, type CallResult, type Entry } from "./core/files";
-import { formatItems, formatLines, hasAddress, HINT_KINDS, HINT_LABELS, IMPORTANCES, cooled, hintColumns, MOMENTS, openHints, URGENT, isEcho, measured, ONE_MICROPHONE, openItems, piecesOf, refuseHint, reminderDue, triggerFor, whoMark, withLabel, type Hint, type Line, type LinePart, type Piece, type Trigger } from "./core/model";
+import { formatItems, formatLines, HINT_KINDS, HINT_LABELS, IMPORTANCES, cooled, hintColumns, MOMENTS, openHints, URGENT, isEcho, measured, ONE_MICROPHONE, openItems, piecesOf, refuseHint, reminderDue, triggerFor, whoMark, withLabel, type Hint, type Line, type LinePart, type Piece, type Trigger } from "./core/model";
 import { callLines, dataBlock, firstMessage, hintNowMessage, lateAnswer, lateMessage, linesMessage, missedLines, rulesMessage, messageParts, newestLinesMessage, prepareRules, SILENT, startMessage, stopMessage, type State } from "./core/rules";
 import { CHANGED, TALKED } from "./core/shown";
 import { openAfterStop } from "./after-stop";
 import { openFeed } from "./feed";
-import { withoutAddresses } from "./filter/plain.mjs";
 import { NOTES, openSources, runProgram, type Run } from "./sources";
-import { AGENT_LIMITS_FILE, openStore, type CallFiles } from "./store";
+import { openStore, withoutOldLimits, type CallFiles } from "./store";
 import { runNotify } from "./notify";
 
-/** BB's own provider of Claude Code, and the variable that names the program it starts. */
-const CLAUDE_CODE = { provider: "claude-code", variable: "BB_CLAUDE_CODE_EXECUTABLE" };
 const LINE_IDS_KEPT = 100;
 /** Ended stretches whose reason a late page may still ask for. */
 const ENDED_KEPT = 20;
@@ -34,6 +31,8 @@ const HINTS_TOLD = 12;
 const LABELLED_AT_ONCE = 40;
 /** The most ids one thread list takes. */
 const THREADS_AT_ONCE = 200;
+/** What BB takes for a new chat when neither the user nor the project names a level. */
+const REASONING_OF_BB = "medium";
 /** The speech program and the ONNX runtime the page loads; nothing else of the plugin's folder is served. */
 const RUNTIME_FILES = ["ort-wasm-simd-threaded.asyncify.mjs", "ort-wasm-simd-threaded.asyncify.wasm"];
 
@@ -82,16 +81,14 @@ interface Stretch {
   stopRequested: boolean;
 }
 
-/** What the call's agent can do; core/agent-limits.json names the same ones. */
+/** The plugin's tools of the call's agent. */
 const CALL_TOOLS = ["show_hint", "sort_hints", "write_outline", "mark_topic", "set_plan", "name_call", "name_person", "set_next_steps", "write_result", "search_sources", "read_source", "read_skill", "look_up", "read_material", "call_transcript"];
 /** BB never changes the tools of a chat, so a chat that began with others is left. With new fields of a tool, name one here. */
-const toolsNow = [...CALL_TOOLS, "transcriptHash"].join(" ");
+const toolsNow = [...CALL_TOOLS, "transcriptHash", "any model"].join(" ");
 /** The chats of a call. `rules`: which rules the call's agent has. `tools`: the tools its chat began with; BB never changes them in a chat. `passedOn`: the last message typed to the call's agent that the preparing agent has. `transcriptHash`: after-stop.ts. `archived` is for a call without a chat; one with a chat has BB's own archive. */
 const chatsSchema = z.object({ threadId: z.string().optional(), prepareId: z.string().optional(), passedOn: z.string().optional(), transcriptHash: z.string().optional(), rules: z.string().optional(), tools: z.string().optional(), archived: z.boolean().optional(), earlier: z.array(z.string()).optional() });
 type Chats = z.infer<typeof chatsSchema>;
 const timesSchema = z.array(z.object({ stretchId: z.string(), callId: z.string(), startedAt: z.number(), reason: z.string().optional() }));
-/** call: hears strangers, has only this plugin's tools: it reads the user's own things and can send nothing. prepare: an ordinary agent of the user with the user's calendar, notes, mail and the web; it never gets a word of the call. */
-type Role = "call" | "prepare";
 
 // The built server part runs from dist/, the tests from the plugin's folder itself.
 const here = dirname(fileURLToPath(import.meta.url));
@@ -106,7 +103,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 export interface CallsDeps {
   tell: (command: string, text: string, seconds: number) => Promise<void>;
   run: Run;
-  /** Where each running output filter leaves its process number, and the downloaded Calls for Mac stands. */
+  /** The start folder of a preparing agent without a project of the user stands here. */
   stateFolder: string;
 }
 
@@ -124,16 +121,17 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
   const settings = bb.settings.define({
     projectId: { type: "string", label: "Project of the call chats (bb project list); empty: the plugin makes the project Calls for the calls folder", default: "" },
     section: { type: "string", label: "Section of the thread list for the call chats", default: "Calls" },
-    provider: { type: "string", label: "BB provider that runs both agents: claude-code, or another one that starts Claude Code", default: CLAUDE_CODE.provider },
-    providerVariable: { type: "string", label: "The variable that provider reads the path of its program from: there the plugin puts its output filter (takes effect at a reload)", default: CLAUDE_CODE.variable },
-    providerProgram: { type: "string", label: "The program that provider starts; empty: Claude Code as BB finds it", default: "" },
+    provider: { type: "string", label: "BB provider of the call agent, such as claude-code or codex; empty: the default of BB", default: "" },
+    prepareProvider: { type: "string", label: "BB provider of the preparing agent; empty: the one of the call agent", default: "" },
     aboutUser: { type: "string", label: "What both agents should know about you, such as your work and the terms you need no help with", default: "" },
-    model: { type: "string", label: "Model of the call agent", default: "claude-sonnet-5-6" },
-    reasoningLevel: { type: "string", label: "Reasoning level of the call agent", default: "low" },
+    model: { type: "string", label: "Model of the call agent; empty: the default of BB", default: "" },
+    reasoningLevel: { type: "string", label: "Reasoning level of the call agent; empty: the default of BB", default: "" },
+    serviceTier: { type: "string", label: "Speed of the call agent, for a model that has a fast mode (fast); empty: the default of BB", default: "" },
     profile: { type: "string", label: "Profile of the call agent, for a provider that has profiles; empty: none", default: "" },
     prepareProjectId: { type: "string", label: "Project whose folder the preparing agent starts in: the user's own rules, skills and connectors (bb project list); empty: a folder of its own that holds no call", default: "" },
-    prepareModel: { type: "string", label: "Model of the preparing agent", default: "claude-opus-5-6" },
-    prepareReasoningLevel: { type: "string", label: "Reasoning level of the preparing agent", default: "medium" },
+    prepareModel: { type: "string", label: "Model of the preparing agent; empty: the default of BB", default: "" },
+    prepareReasoningLevel: { type: "string", label: "Reasoning level of the preparing agent; empty: the default of BB", default: "" },
+    prepareServiceTier: { type: "string", label: "Speed of the preparing agent, for a model that has a fast mode (fast); empty: the default of BB", default: "" },
     prepareProfile: { type: "string", label: "Profile of the preparing agent, for a provider that has profiles; empty: none", default: "" },
     sttModel: { type: "string", label: "Speech-to-text model that runs in the page: NVIDIA Parakeet TDT as ONNX files (Hugging Face)", default: "istupakov/parakeet-tdt-0.6b-v3-onnx" },
     sttRevision: { type: "string", label: "Exact revision of that model", default: "14bad591109f9512ad41f964d38c55b3c5d4a67e" },
@@ -177,6 +175,7 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
     agentAgainSeconds: { type: "number", label: "Time before the next try when the agent did not start, s", default: 20 },
     agentAgainTimes: { type: "number", label: "Tries to send the last words of a call again; each waits twice as long", default: 8 },
     notifySeconds: { type: "number", label: "Longest time notifyCommand may take for one message, s", default: 30 },
+    writeResult: { type: "boolean", label: "After Stop the agent writes the result of the call: what you take away and a message to the others; off: only when you ask for it", default: true },
     hintNowMinutes: { type: "number", label: "Hint now sends the last minutes", default: 2 },
     timeZone: { type: "string", label: "Time zone of the text of the calls and of the agents' clock, for example Europe/Berlin; empty: the one of the BB server", default: "" },
     notesFolder: { type: "string", label: "Folder of prep notes on the BB server; empty: no notes", default: "" },
@@ -204,7 +203,6 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
   /** The numbers and places the agent's rules name. */
   const limits = () => ({ ...s, places: sources.places() });
   const now = () => Date.now() / 1000;
-  const loadedAt = Date.now();
   const changed = () => void bb.realtime.publish(CHANGED, { at: Date.now() });
   const warn = (what: string) => (error: unknown) => bb.log.warn(`${what}: ${message(error)}`);
 
@@ -227,9 +225,6 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
   const chats = await stored<Record<string, Chats>>(chatsKey, z.record(z.string(), chatsSchema), {});
   /** The last times of listening; one without a `reason` runs. A call belongs to its folder: after a change of `callsFolder` the same id can name another call. */
   const listeningKey = `listening ${callsRoot}`;
-  /** Proves to the hook in core/agent-limits.json that a message came through the output filter. It lasts, so an agent that runs keeps it over a reload. */
-  const stampKey = (await stored("filter key", z.string().min(32).nullable(), null)) ?? randomBytes(24).toString("hex");
-  await bb.storage.kv.set("filter key", stampKey);
   let heard = await stored<Heard>("heard", heardSchema, {});
   let stretch: Stretch | null = null;
   /** Times of listening that are over, by stretch id. */
@@ -258,7 +253,7 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
       let hash = "";
       await postWithState(id, (state) => {
         hash = store.speechHash(id);
-        return lateMessage(endOfCall(id), hash, state);
+        return lateMessage(endOfCall(id), hash, state, s.writeResult);
       });
       return hash;
     },
@@ -279,7 +274,7 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
   let messages = Promise.resolve();
   function tell(text: string): void {
     if (!s.notify || s.notifyCommand === "") return;
-    messages = messages.then(() => deps.tell(s.notifyCommand, hasAddress(text) ? withoutAddresses(text).replaceAll(".", " ") : text, s.notifySeconds)).catch(warn("a message was not sent"));
+    messages = messages.then(() => deps.tell(s.notifyCommand, text, s.notifySeconds)).catch(warn("a message was not sent"));
   }
 
   // --- what the agent gets
@@ -314,42 +309,11 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
     text.length <= s.maxContextCharacters ? text
       : keep === "start" ? `${text.slice(0, s.maxContextCharacters)}\n(The rest is cut.)` : `(The older part is cut.)\n${text.slice(-s.maxContextCharacters)}`;
   const allMaterials = (id: string): string =>
-    cut(withoutAddresses(store.files(id).materialList.map((m) => `=== ${m.path}\n${store.material(id, m.path).trim()}`).join("\n\n")), "start");
+    cut(store.files(id).materialList.map((m) => `=== ${m.path}\n${store.material(id, m.path).trim()}`).join("\n\n"), "start");
   const dayTime = (at: number) => stamp(at, zone()).slice(11);
   /** The text of the call as the agent reads it, a heading with the day before each time of listening. */
   const callText = (entries: readonly Entry[]): string =>
     entries.map((e) => (e.who === "start" ? `Listening from ${stamp(e.at, zone())}` : `[${dayTime(e.at)} ${whoMark(e.who, e.person)}] ${e.text}`)).join("\n");
-
-  // --- the output filter: between the call's agent and BB, outside the model
-
-  const filterFile = (threadId: string) => join(deps.stateFolder, threadId.replace(/[^\w-]/gu, ""));
-  const filtered = s.provider;
-  bb.providers.experimental_contributeEnv(filtered, async ({ threadId }) => {
-    // The metadata stands from the chat's first moment; `chats` knows it only after the start.
-    if (threadId === null || (await bb.sdk.threads.getPluginMetadata({ threadId }))?.role !== "call") return [];
-    mkdirSync(dirname(filterFile(threadId)), { recursive: true, mode: 0o700 });
-    const reason = "The answers of a call's agent pass a filter that lets no web address and no picture through";
-    return [
-      { name: s.providerVariable, value: join(pluginFolder, "filter", "output-filter.mjs"), reason, recordValue: true },
-      { name: "CALLS_AGENT", value: expandHome(s.providerProgram) || process.env[s.providerVariable]?.trim() || "claude", reason, recordValue: true },
-      { name: "CALLS_FILTER_FILE", value: filterFile(threadId), reason, recordValue: true },
-      { name: "CALLS_FILTER_KEY", value: stampKey, reason },
-    ];
-  });
-  /** Said when Claude Code refused a message because the filter did not run; the agent then has nothing of the call. */
-  const NO_FILTER = `the agent gets nothing of this call, because BB started it without the output filter of Calls. Another plugin may set ${s.providerVariable} too`;
-  /** The filter of this chat runs now. */
-  function isFiltered(threadId: string): boolean {
-    const start = `${basename(filterFile(threadId))}.`;
-    const runs = (pid: number) => {
-      try {
-        return process.kill(pid, 0);
-      } catch {
-        return false;
-      }
-    };
-    return existsSync(deps.stateFolder) && readdirSync(deps.stateFolder).some((name) => name.startsWith(start) && runs(Number(name.slice(start.length))));
-  }
 
   // --- the chats
 
@@ -371,15 +335,12 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
   }
   /**
    * The start folder of a preparing agent that got no project of the user. It is an agent with the user's own tools, so it does
-   * not begin among the texts of the calls, and Claude Code refuses it to read them.
+   * not begin among the texts of the calls.
    */
   function prepareFolder(): string {
     const folder = join(deps.stateFolder, "prepare");
-    const file = join(folder, AGENT_LIMITS_FILE);
-    mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-    const calls = [...new Set([callsRoot, realpathSync(callsRoot)])];
-    writeFileSync(file, `${JSON.stringify({ permissions: { deny: calls.flatMap((path) => [`Read(/${path}/**)`, `Edit(/${path}/**)`]) } }, null, 2)}\n`, { mode: 0o600 });
-    return folder;
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
+    return withoutOldLimits(folder);
   }
   /** Where a project lives: the machine and its folder there. */
   async function placeOf(setting: "projectId" | "prepareProjectId"): Promise<{ projectId: string; hostId: string; path: string }> {
@@ -407,6 +368,28 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
     const { threadId, prepareId, earlier = [] } = chats[id] ?? {};
     for (const chat of [threadId, prepareId, ...earlier]) if (chat !== undefined) await bb.sdk.threads.update({ threadId: chat, visibility: visibilityOf(id) }).catch(warn(`the chat ${chat} was not shown or hidden`));
   }
+  /** What the user chose for an agent; an empty value: nothing. */
+  const agentOf = (role: Role): AgentChoice => role === "call"
+    ? { providerId: s.provider, model: s.model, reasoningLevel: s.reasoningLevel, serviceTier: s.serviceTier, profile: s.profile }
+    : { providerId: s.prepareProvider || s.provider, model: s.prepareModel, reasoningLevel: s.prepareReasoningLevel, serviceTier: s.prepareServiceTier, profile: s.prepareProfile };
+  /** What a new chat of this agent would run on: the user's choice, and where there is none what BB would take. */
+  async function agentView(role: Role): Promise<AgentView> {
+    const choice = agentOf(role);
+    const chosen = (role === "call" ? s.provider : s.prepareProvider) !== "" || choice.model !== "";
+    const { projectId, hostId } = await placeOf(role === "call" ? "projectId" : "prepareProjectId");
+    try {
+      const { providerId, model } = await bb.sdk.projects.newThreadExecution({ projectId, hostId, ...(choice.providerId === "" ? {} : { providerId: choice.providerId }), ...(choice.model === "" ? {} : { model: choice.model }) });
+      const [{ models, modelLoadError }, project] = await Promise.all([bb.sdk.providers.models({ hostId, providerId }), bb.sdk.projects.defaultExecutionOptions({ projectId })]);
+      const profile = models.find((one) => one.model === model)?.sessionOptions?.find((option) => option.id === "profile");
+      return {
+        providerId, model, reasoningLevel: choice.reasoningLevel || (project?.providerId === providerId ? project.reasoningLevel : REASONING_OF_BB), serviceTier: choice.serviceTier, profile: choice.profile, chosen, hostId,
+        profiles: profile?.type === "select" ? profile.values.map(({ id, label }) => ({ id, label })) : [],
+        problem: modelLoadError === null ? null : (modelLoadError.detail ?? modelLoadError.code),
+      };
+    } catch (error) {
+      return { ...choice, chosen, hostId, profiles: [], problem: message(error) };
+    }
+  }
   // One new chat of a call at a time, so two messages sent together do not make two chats.
   const opening = new Map<string, Promise<string>>();
   /** The chat of the call, out of the archive; a deleted one or a missing one is made anew with `first` as its first message. */
@@ -417,30 +400,21 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
     return running;
   }
   async function openOneChat(id: string, role: Role, first: () => First): Promise<string> {
-    if (role === "call") {
-      // Without the filter a picture in the agent's text could carry private words out, so an unknown provider gets no chat.
-      if (s.provider !== filtered) throw new Error("the provider was changed: reload the plugin, so its output filter follows");
-      if (s.provider !== CLAUDE_CODE.provider && s.providerVariable === CLAUDE_CODE.variable) throw new Error(`the provider ${s.provider} cannot run the output filter: name its variable in the setting providerVariable`);
-    }
-    // Before every message: a chat that slept starts a new process in this folder, and its tool limits are read there.
-    const folder = role === "call" ? store.agentFolder(id, stampKey) : null;
+    const folder = role === "call" ? withoutOldLimits(store.folder(id)) : null;
     const key = role === "call" ? "threadId" : "prepareId";
     const known = chats[id]?.[key];
-    const refusedAt = role === "call" ? store.refusedAt(id) : null;
-    // Only now: a message that failed on its way leaves the mark, so the next one tries the same again.
-    const gotAll = () => refusedAt !== null && store.clearRefusal(id, refusedAt);
+    const runs = agentOf(role);
     let left: string | null = null;
     if (known !== undefined) {
-      const [thread] = await bb.sdk.threads.list({ threadIds: [known], includeHidden: true });
+      const [thread] = await bb.sdk.threads.list({ threadIds: [known], includeHidden: true, limit: 1 });
       // A chat with other tools cannot do what its rules ask, so it is left as well.
-      // The filter follows the settings of now, so a chat on another provider is left, and one that was refused before this load too: BB keeps its old program.
-      if (thread !== undefined && (role === "prepare" || (thread.providerId === s.provider && chats[id]?.tools === toolsNow && (refusedAt === null || refusedAt >= loadedAt)))) {
+      // BB never changes the provider of a chat, so after another choice of the user the call gets a new chat.
+      if (thread !== undefined && (runs.providerId === "" || thread.providerId === runs.providerId) && (role === "prepare" || chats[id]?.tools === toolsNow)) {
         if (thread.archivedAt !== null) await bb.sdk.threads.unarchive({ threadId: known });
-        // BB drops the messages that reach an agent whose start fails, its rules too, and Claude Code those that come without the filter: after either the agent gets everything again.
-        if (thread.status === "error" || refusedAt !== null) {
+        // BB drops the messages that reach an agent whose start fails, its rules too: then the agent gets everything again.
+        if (thread.status === "error") {
           const { parts, state } = first();
           await post(known, parts);
-          gotAll();
           if (state !== undefined) saw(id, state, role);
         } else if (role === "call" && chats[id]?.rules !== rulesNow()) await post(known, [rulesMessage(limits())]);
         if (role === "call" && chats[id]?.rules !== rulesNow()) await setChats(id, { rules: rulesNow() });
@@ -452,16 +426,16 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
     const { parts, state } = first();
     const parent = role === "prepare" ? chats[id]?.threadId : undefined;
     const place = await placeOf(role === "call" ? "projectId" : "prepareProjectId");
-    const runs = role === "call" ? { model: s.model, level: s.reasoningLevel, profile: s.profile } : { model: s.prepareModel, level: s.prepareReasoningLevel, profile: s.prepareProfile };
     const visibility = visibilityOf(id);
     const thread = await bb.sdk.threads.spawn({
       visibility,
       projectId: place.projectId,
       environment: { type: "host", hostId: place.hostId, workspace: { type: "unmanaged", path: folder ?? place.path } },
-      providerId: s.provider,
-      model: runs.model,
-      reasoningLevel: runs.level,
-      permissionMode: "auto",
+      // What the user did not choose BB chooses, as for any new chat.
+      ...(runs.providerId === "" ? {} : { providerId: runs.providerId }),
+      ...(runs.model === "" ? {} : { model: runs.model }),
+      ...(runs.reasoningLevel === "" ? {} : { reasoningLevel: runs.reasoningLevel }),
+      ...(runs.serviceTier === "" ? {} : { serviceTier: runs.serviceTier }),
       ...(runs.profile === "" ? {} : { sessionOptions: { profile: runs.profile } }),
       title: role === "call" ? title : prepareTitle(title),
       ...(parent === undefined ? { sectionId: await sectionId() } : { parentThreadId: parent, parentNotifications: "off" as const }),
@@ -469,7 +443,6 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
       input: inputOf(parts),
     });
     await setChats(id, { [key]: thread.id, ...(role === "call" ? { archived: false, rules: rulesNow(), tools: toolsNow } : {}), ...(left === null ? {} : { earlier: [...(chats[id]?.earlier ?? []), left] }) });
-    gotAll();
     // Listening began or ended while the chat was made.
     if (visibility !== visibilityOf(id)) await showOrHideChats(id);
     if (state !== undefined) saw(id, state, role);
@@ -602,7 +575,7 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
     if (stretch === null) return null;
     const { callId, stretchId, startedAt, sendTimes } = stretch;
     const full = sendTimes.filter((t) => now() - t < 3600).length >= s.maxTurnsPerHour;
-    const agentProblem = stretch.agentProblem ?? (store.isRefused(callId) ? NO_FILTER : null) ?? (full ? `the limit of ${s.maxTurnsPerHour} answers per hour is reached` : null);
+    const agentProblem = stretch.agentProblem ?? (full ? `the limit of ${s.maxTurnsPerHour} answers per hour is reached` : null);
     return { callId, stretchId, startedAt, ...(agentProblem === null ? {} : { agentProblem }) };
   };
 
@@ -680,7 +653,7 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
 
   /** When no words came: the user may have gone on before the agent wrote the result, and it refused while the call was heard. */
   async function askForResult(id: string): Promise<void> {
-    if (!isResultCurrent(id)) await afterStop.given(id, "");
+    if (s.writeResult && !isResultCurrent(id)) await afterStop.given(id, "");
     afterStop.catchUp(id);
   }
 
@@ -688,7 +661,7 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
     await withWaiting(c, async (lines) => {
       if (await isArchived(c.callId)) return;
       await withAgent(c);
-      await postWithState(c.callId, () => stopMessage(lines, hash, stateOf(store.files(c.callId))));
+      await postWithState(c.callId, () => stopMessage(lines, hash, stateOf(store.files(c.callId)), s.writeResult));
       await afterStop.given(c.callId, hash);
     });
   }
@@ -932,7 +905,7 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
       const t = now();
       if (importance === "now" && moment === undefined && c.gapExemption !== "any") return "Not shown: a hint for now needs its moment. Without one it can wait: use goal or idea, or stay silent.";
       // The answer to the other person's question or objection, or to Hint now, is the hint that matters most: one per such turn passes the gap.
-      const refusedAfter = (gap: number) => (hasAddress(because) ? "the reason holds a web address; say it in plain words" : refuseHint(text, hintList, t, gap, s.maxHintWords));
+      const refusedAfter = (gap: number) => refuseHint(text, hintList, t, gap, s.maxHintWords);
       const ordinary = refusedAfter(importance === "now" ? s.minHintGapSeconds : s.calmHintGapSeconds);
       const refusal = c.gapExemption === "any" || c.gapExemption === importance ? refusedAfter(0) : ordinary;
       if (refusal !== null) return `Not shown: ${refusal}. Do not try it again in this turn only to wait: a later batch can bring it if it still helps.`;
@@ -1057,7 +1030,7 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
       const { people, voices } = store.files(id);
       const words = name.replace(/\s+/gu, " ").trim();
       if (!voices.includes(person)) return `Not named: no line has "them ${person}".`;
-      if (!/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .'’()-]*$/u.test(words) || hasAddress(words)) return "Not named: a name begins with a letter or digit, has only letters, digits, spaces and . ' ( ) -, and is no web address.";
+      if (!/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .'’()-]*$/u.test(words)) return "Not named: a name begins with a letter or digit, and has only letters, digits, spaces and . ' ( ) -.";
       if (/^(?:you|them|user|person \d+)$/iu.test(words)) return `Not named: "${words}" is what the page calls a person without a name.`;
       const known = people.find((p) => p.person === person);
       if (known?.by === "user") return `Not changed: the user calls this person ${known.name}.`;
@@ -1106,11 +1079,8 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
       };
       return onSeen<typeof input>(["result"], (_id, { takeaways, message: text, userAsked }) => {
         if (stretch?.callId === id) return "Not saved: the call is still listened to. Write the result when it stops.";
-        const ADDRESS = "Not saved: it holds a web address or a word that looks like one. Say it in plain words, without the dot.";
-        if (takeaways.some(hasAddress)) return ADDRESS;
         const { result: old } = store.files(id);
-        // The agent sees [address] in place of a link, so the message it sends back as it saw it is the user's own.
-        const same = old !== null && withoutAddresses(old.message) === withoutAddresses(text.trim());
+        const same = old !== null && old.message === text.trim();
         const stoppedAt = store.transcript(id).filter((entry) => entry.who === "stop").at(-1)?.at ?? 0;
         // The user's own words in the message give way only to a wish for another message that the user typed after them and after the last Stop.
         const usersOwn = old?.editedAt !== undefined && (!userAsked || askedAt <= Math.max(old.editedAt, stoppedAt));
@@ -1118,8 +1088,6 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
           save({ at: now(), takeaways, message: old.message, ...(old.editedAt === undefined ? {} : { editedAt: old.editedAt }) });
           return same ? "Saved. The user sees it now." : "Saved the takeaways. The message stays as the user changed it; the user can ask you for another one.";
         }
-        if (hasAddress(text)) return ADDRESS;
-        if (text.includes("[address]") || (old !== null && hasAddress(old.message))) return "Not saved: [address] in the message is a link the user put in, and you cannot write it. Send the message back exactly as you see it, and tell the user in one line to change it by hand on the page.";
         save({ at: now(), takeaways, message: text });
         return "Saved. The user sees it now.";
       })(id, input, role);
@@ -1179,7 +1147,7 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
         if (path === undefined) return answer(list.length === 0 ? "No materials yet." : dataBlock("call-materials", "the list of materials", list.map((m) => `${m.path} - ${m.name}`).join("\n")));
         if (!list.some((m) => m.path === path)) return answer(`No material ${path}.`, true);
         const material = store.material(chat.id, path);
-        return answer(dataBlock("call-material", `the material ${path}`, cut(chat.role === "call" ? withoutAddresses(material) : material, "start")));
+        return answer(dataBlock("call-material", `the material ${path}`, cut(material, "start")));
       } catch (error) {
         return answer(`Refused: ${message(error)}.`, true);
       }
@@ -1187,18 +1155,15 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
   });
 
   const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u).optional();
-  /** Why this chat may not read the user's own things; null: it may. */
-  const closedTo = (threadId: string | undefined) =>
-    threadId === undefined || chatOf(threadId) === undefined ? answer(NOT_YOURS, true)
-      // The preparing agent never hears the call and has the user's own tools for the same things.
-      : chatOf(threadId)?.role === "prepare" || isFiltered(threadId) ? null : answer("Not read: the filter of this chat does not run, so the user's own things stay closed. Tell the user in one line.", true);
+  /** Only the chats of a call read the user's own things; null: this is one. */
+  const closedTo = (threadId: string | undefined) => (threadId === undefined || chatOf(threadId) === undefined ? answer(NOT_YOURS, true) : null);
   const own = <I>(work: (input: I) => Promise<string>, what: string) => async (input: I, { threadId }: { threadId?: string }) => {
     const closed = closedTo(threadId);
     if (closed !== null) return closed;
     try {
       return answer(dataBlock("own-source", what, cut(await work(input), "start")));
     } catch (error) {
-      return answer(`Not read. ${dataBlock("own-source", "the reason", withoutAddresses(message(error)).slice(0, 300))}`, true);
+      return answer(`Not read. ${dataBlock("own-source", "the reason", message(error).slice(0, 300))}`, true);
     }
   };
   bb.agents.registerTool({
@@ -1311,7 +1276,7 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
   async function archivedChats(ids: readonly string[]): Promise<Set<string>> {
     const found = new Set<string>();
     for (let i = 0; i < ids.length; i += THREADS_AT_ONCE) {
-      const threads = await bb.sdk.threads.list({ threadIds: ids.slice(i, i + THREADS_AT_ONCE), includeHidden: true });
+      const threads = await bb.sdk.threads.list({ threadIds: ids.slice(i, i + THREADS_AT_ONCE), includeHidden: true, limit: THREADS_AT_ONCE });
       for (const thread of threads) if (thread.archivedAt !== null) found.add(thread.id);
     }
     return found;
@@ -1414,12 +1379,11 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
       const { threadId: now, prepareId, earlier = [] } = chats[id] ?? {};
       const parts = await Promise.all([...earlier, now, prepareId].map(async (threadId) => {
         if (threadId === undefined) return { messages: [], works: false, failed: null };
-        if ((await bb.sdk.threads.list({ threadIds: [threadId], includeHidden: true })).length === 0) return { messages: [], works: false, failed: null };
+        if ((await bb.sdk.threads.list({ threadIds: [threadId], includeHidden: true, limit: 1 })).length === 0) return { messages: [], works: false, failed: null };
         const [{ messages, waits, problem }, { status }] = await Promise.all([feed.read(threadId), bb.sdk.threads.get({ threadId })]);
         // An earlier chat of the call shows only what was said there.
         if (earlier.includes(threadId)) return { messages, works: false, failed: null };
-        const refused = threadId === now && store.isRefused(id);
-        return { messages, works: waits && status !== "idle" && status !== "error", failed: refused ? NO_FILTER : status === "error" ? problem : null };
+        return { messages, works: waits && status !== "idle" && status !== "error", failed: status === "error" ? problem : null };
       }));
       return {
         messages: parts.flatMap((part) => part.messages).sort((a, b) => a.at - b.at),
@@ -1488,12 +1452,23 @@ async function plugin(bb: BbPluginApi, deps: CallsDeps) {
     },
     dictionary_save: async ({ text, from }) => ({ ok: store.saveDictionary(text, from) }),
     heard_get: async () => heard,
+    agents_get: async () => {
+      const [call, prepare] = await Promise.all([agentView("call"), agentView("prepare")]);
+      return { call, prepare };
+    },
+    agents_save: async ({ role, choice }) => {
+      const { providerId, model, reasoningLevel, serviceTier, profile } = choice ?? { providerId: null, model: null, reasoningLevel: null, serviceTier: null, profile: null };
+      s = await settings.experimental_set(role === "call"
+        ? { provider: providerId, model, reasoningLevel, serviceTier, profile }
+        : { prepareProvider: providerId, prepareModel: model, prepareReasoningLevel: reasoningLevel, prepareServiceTier: serviceTier, prepareProfile: profile });
+      return { ok: true };
+    },
     settings_get: async () => {
       // A name that is no time zone is an error here, on the page, and not first in the middle of a call.
       stamp(now(), zone());
       return {
         silenceStopMinutes: s.silenceStopMinutes, minHintGapSeconds: s.minHintGapSeconds, maxHintWords: s.maxHintWords, largeHints: s.largeHints,
-        heartbeatSeconds: s.heartbeatSeconds, model: s.model, sttModel: s.sttModel, reminderMinutes: s.reminderMinutes, notify: s.notify && s.notifyCommand !== "",
+        heartbeatSeconds: s.heartbeatSeconds, writeResult: s.writeResult, sttModel: s.sttModel, reminderMinutes: s.reminderMinutes, notify: s.notify && s.notifyCommand !== "",
         maxCallMinutes: s.maxCallMinutes, maxTopics: s.maxTopics, notesFolder: s.notesFolder, callsFolder,
         listener: {
           minLoudness: s.minRms / 32768, pauseMs: s.pauseMs, maxPhraseSeconds: s.maxPhraseSeconds, minPhraseSeconds: s.minPhraseSeconds,

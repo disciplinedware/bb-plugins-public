@@ -39,7 +39,7 @@ export const heardSchema = z.object({ microphoneAt: z.number().optional(), callS
 export type Heard = z.infer<typeof heardSchema>;
 const settingsViewSchema = z.object({
   silenceStopMinutes: z.number(), maxCallMinutes: z.number(), maxTopics: z.number(), reminderMinutes: z.number(), notify: z.boolean(),
-  minHintGapSeconds: z.number(), maxHintWords: z.number(), largeHints: z.number(), heartbeatSeconds: z.number(), model: z.string(), sttModel: z.string(),
+  minHintGapSeconds: z.number(), maxHintWords: z.number(), largeHints: z.number(), heartbeatSeconds: z.number(), writeResult: z.boolean(), sttModel: z.string(),
   notesFolder: z.string(), callsFolder: z.string(),
   /** What the page's listener needs to record and to turn speech into text. */
   listener: z.object({
@@ -51,6 +51,15 @@ const settingsViewSchema = z.object({
   }),
 });
 export type SettingsView = z.infer<typeof settingsViewSchema>;
+/** Which agent of a call. call: gets the words of the call and gives the hints. prepare: works with the user before it. */
+const role = z.enum(["call", "prepare"]);
+export type Role = z.infer<typeof role>;
+/** What an agent runs on. An empty value: the default of BB. */
+const agentChoiceSchema = z.object({ providerId: z.string(), model: z.string(), reasoningLevel: z.string(), /** The speed, such as BB's Fast mode. */ serviceTier: z.string(), profile: z.string() });
+export type AgentChoice = z.infer<typeof agentChoiceSchema>;
+/** What a new chat of this agent would run on. `chosen`: the user chose it here. `profiles`: the ones the provider offers. `problem`: why BB names no model. */
+const agentViewSchema = agentChoiceSchema.extend({ chosen: z.boolean(), profiles: z.array(z.object({ id: z.string(), label: z.string() })), hostId: z.string(), problem: z.string().nullable() });
+export type AgentView = z.infer<typeof agentViewSchema>;
 const feedSchema = z.object({
   messages: z.array(z.object({ id: z.string(), at: z.number(), who: z.enum(["user", "agent"]), text: z.string() })),
   /** The agent works on the user's last message. */
@@ -113,4 +122,7 @@ export const rpcContract = defineRpcContract({
   dictionary_save: { input: z.object({ text: z.string().max(100000), from: z.string().max(100000) }), output: ok },
   heard_get: { input: z.null(), output: heardSchema },
   settings_get: { input: z.null(), output: settingsViewSchema },
+  agents_get: { input: z.null(), output: z.object({ call: agentViewSchema, prepare: agentViewSchema }) },
+  /** `choice` null: back to the default of BB. */
+  agents_save: { input: z.object({ role, choice: agentChoiceSchema.nullable() }), output: ok },
 });

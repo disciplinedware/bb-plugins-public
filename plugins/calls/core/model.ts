@@ -263,18 +263,11 @@ function addedWords(words: readonly string[], others: readonly string[]): number
   return row.reduce(better).added;
 }
 
-/** Anything that a chat program could make a link of, a bare "example.com" too. */
-const LINK_LIKE = /\/\/|\bwww\.|[\p{L}\p{N}-]\.\p{L}{2,}/iu;
-/** Endings of files, not of web addresses: "Node.js" is a word. */
-const FILE_NAME = /\.(?:js|ts|json|yaml)(?![\p{L}\p{N}./-])/giu;
-export const hasAddress = (text: string): boolean => LINK_LIKE.test(text.replace(FILE_NAME, ""));
-
 /** Why a hint is refused, or null when it may be shown. The code, not the model, holds these limits. */
 export function refuseHint(text: string, shown: readonly Hint[], now: number, minGapSeconds: number, maxWords: number): string | null {
   const words = text.trim().split(/\s+/u).filter(Boolean);
   if (words.length === 0) return "the hint is empty";
   if (words.length > maxWords) return `the hint has ${words.length} words; the limit is ${maxWords}`;
-  if (hasAddress(text)) return "it holds a web address or a word that looks like one; say it in plain words, without the dot";
   const last = shown.at(-1);
   if (last !== undefined && now - last.at < minGapSeconds) {
     return `the last hint was shown ${Math.round(now - last.at)} s ago; the minimum gap is ${minGapSeconds} s`;

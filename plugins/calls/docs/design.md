@@ -4,7 +4,7 @@ For people and agents who change the plugin. [README.md](../README.md) says what
 
 ## The files of a call
 
-One folder per call in `callsFolder`, named `2026-12-26-book-fair`, or by its time when it has no name yet (`2026-12-26-11-00`). The files are the state; the plugin's storage holds only the ids of the chats, a hash of the words each call's agent got last, the last times of listening, when each sound was last heard, and the key of the output filter. A change of `callsFolder` takes effect at a reload of the plugin, and each folder has its own chats. Times in the files are in `timeZone`; in the hour that comes twice in autumn, a time read back is the first of the two.
+One folder per call in `callsFolder`, named `2026-12-26-book-fair`, or by its time when it has no name yet (`2026-12-26-11-00`). The files are the state; the plugin's storage holds only the ids of the chats, a hash of the words each call's agent got last, the last times of listening and when each sound was last heard. A change of `callsFolder` takes effect at a reload of the plugin, and each folder has its own chats. Times in the files are in `timeZone`; in the hour that comes twice in autumn, a time read back is the first of the two.
 
 | File | Holds | Written by |
 |---|---|---|
@@ -21,7 +21,6 @@ One folder per call in `callsFolder`, named `2026-12-26-book-fair`, or by its ti
 ## The code
 
 - `core/`: no BB and no disk in it. `files.ts`: the form of each file. `model.ts`: triggers, echo, limits of a hint. `dictionary.ts`: the names in the user's spelling. `rules.ts`: the agents' rules and messages. `shown.ts`: joins the server's text with the page's own newest lines. `words.ts` and `words/`: the words that wake the agent sooner, one file per language.
-- `filter/`: takes addresses and pictures out of texts; see below.
 - `sources.ts`: the user's notes and skills for the call's agent, and every other place through the program in `sourceProgram`.
 - BB fixes the tools of a chat when the chat starts. After an update that changes `CALL_TOOLS` in `server.ts`, an older call gets a new chat at its next message; it starts with the text of the call, and the page keeps showing the talk of the earlier one.
 - `store.ts`: the folders on the disk. `feed.ts`: the talk as the page shows it. `after-stop.ts`: the last words for the agent after Stop. `contract.ts`: what the page and the server say to each other. `server.ts`: listening, the chats, the agent's tools, the RPC, the CLI.
@@ -65,32 +64,18 @@ BB server   <-- settings_get, call_start, line_add, line_label, listen_beat, lis
 - Problems on the Mac: `~/Library/Logs/Calls.log`; no word of a call and no name of one is written there.
 - The page without the program uses a development version of ONNX Runtime Web, because `@huggingface/transformers` pins exactly that one and both must use the same runtime.
 
-## No address leaves a chat
+## The agents
 
-BB's own chat ("Open in BB") draws pictures and diagrams, and a picture calls its address with no click, so an agent tricked by a stranger could carry private words out in it. Therefore:
+Both agents are ordinary chats of BB on any provider. What the user did not choose (`provider`, `model`, `reasoningLevel`, `serviceTier`, `profile`, and the same with `prepare`) the plugin leaves out of the request, so BB takes its defaults, also for the permission mode. The picker on the page is BB's own (`experimental_ProviderModelPicker`), and the profiles are the session option `profile` that a provider offers, so nothing here names a provider or a model. BB never changes the provider of a chat: after another choice an older call goes on in a new chat, which gets the whole call; the page still shows what was said in the earlier one.
 
-- `filter/output-filter.mjs` stands between the call's agent and BB, outside the model: BB starts it in place of Claude Code (`BB_CLAUDE_CODE_EXECUTABLE`, given only to chats with the role `call`). A provider plugin that starts Claude Code through another program works too: name it in `provider`, its variable in `providerVariable` and its program in `providerProgram`. It takes addresses, pictures, links, HTML and diagrams out of everything the agent shows, and passes text only whole. A bare name such as example.com stays as plain text; do not open one you do not know, because the name itself can carry words.
-- Without the filter the agent gets no message at all. The filter ends each message to the agent with a stamp; a hook in `core/agent-limits.json` refuses a message without it, and the page says so. The stamp holds a random key of this installation, so nobody passes for it by chance or by knowing this code. The agent reads the key with each message; the filter takes it out of what the agent writes into its chat and into requests to tools. An agent could still write it in pieces, so the key is no lock against the agent: the stamp shows that the filter was there, and guards against a BB that starts the agent without it. Words of the call and of files cannot carry a stamp in any case, because their angle brackets are escaped. The stamp is in the message and not in a variable, because a launcher or a sandbox may drop variables. BB keeps the program of a chat, so after a reload of the plugin a refused chat is replaced by a new one, which gets the whole call; the page still shows what was said in the earlier one. This covers a BB that starts the agent without the filter, for example because another plugin sets the same variable.
-- While the filter runs, a file `<thread id>.<process id>` stands in `~/.cache/bb-plugin-calls`. Without it `search_sources` and `read_source` read nothing.
-- BB draws the plugin's own messages too, so `dataBlock` in `core/rules.ts` takes pictures out of every block, and addresses out of the plan, the lines of the call and all that the call's agent reads.
-
-The chat of the preparing agent has no filter (below). What the call's agent writes into a hint, the plan or the chat the user still sees on the user's screen: when the user shares it, others see it too.
-
-## What the agent that hears the call may do
-
-It hears strangers, so two limits stand around it, beside the filter:
-
-- **Its tools.** The plugin writes `core/agent-limits.json` as `.claude/settings.json` into the folder of each call: Claude Code then refuses every tool that is not this plugin's own. The plugin starts no agent when it cannot write the file.
-- **Its data.** Every text of a stranger reaches it as a block between tags with a random id, and brackets inside are escaped, so the text cannot close the block (`dataBlock` in `core/rules.ts`).
-
-One path stays open: the agent also reads the user's plan and notes, so a stranger's order spoken in the call could change the message to the others that the agent writes after Stop. The plugin refuses addresses in it and sends it nowhere; the user reads it before copying it.
+**The plugin locks nothing.** A limit belongs where it holds for every agent of the user and on every provider: BB's permission mode, the provider's own settings, a gateway. What the plugin does is its own form of the texts: every text of a stranger reaches an agent as a block between tags with a random id, and brackets inside are escaped, so the text cannot close the block (`dataBlock` in `core/rules.ts`), and the rules say that it is data. Versions up to 1.2.1 wrote limits for Claude Code into the start folders; `withoutOldLimits` in `store.ts` takes that file away.
 
 ## The agent that prepares
 
-It is an ordinary agent of the user, with the user's own tools and rights, because it must look things up. What limits it:
+It looks things up with the user's own tools.
 
-- **No text of a call is sent to it.** `look_up`, the tool of the call's agent that asks it for more, has no input: the server passes on only what the user typed.
-- **It starts away from the calls**, in the project of `prepareProjectId`, else in `~/.cache/bb-plugin-calls/prepare`, where Claude Code's settings refuse it to read or edit files in `callsFolder` with its file tools.
+- **The plugin sends it no text of a call.** `look_up`, the tool of the call's agent that asks it for more, has no input: the server passes on only what the user typed.
+- **It starts away from the calls**, in the project of `prepareProjectId`, else in `~/.cache/bb-plugin-calls/prepare`.
 - **Its rules tell it** to read, to send and change nothing, and to leave the calls alone. A rule is no lock: an agent with a shell can do what the user can.
 
 Texts of strangers, such as a letter or a web page, reach both agents as blocks of data. The words of the user stand in a message part of their own, and BB records which plugin sent a message, so no text can pass as the user's words (`messageParts` in `core/rules.ts`, `feed.ts`).

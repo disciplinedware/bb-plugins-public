@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Entry } from "../core/files";
-import { askFrom, harmless, joined, notListed, ROWS_AGAIN, toRows } from "../core/shown";
+import { askFrom, joined, notListed, ROWS_AGAIN, toRows } from "../core/shown";
 
 const entries = (from: number, count: number): Entry[] => Array.from({ length: count }, (_, i) => ({ who: "user", at: from + i, text: `Line ${from + i}` }));
 const own = (at: number) => ({ speaker: "user" as const, start: at + 0.4, text: `Line  ${at}` });
@@ -22,20 +22,6 @@ test("the page's own lines show until the file has them; one before a listed lin
   const two = { speaker: "them" as const, start: 1.4, text: "Is it ready Not yet" };
   assert.deepEqual(notListed([two], [{ who: "them", person: 1, at: 1, text: "Is it ready" }, { who: "them", person: 2, at: 2, text: "Not yet" }]), [], "a line that two people said");
   assert.deepEqual(notListed([{ ...two, text: "We use glow bex" }], [{ who: "them", at: 1, text: "We use Globex" }]), [], "a line with a name of the dictionary");
-});
-
-test("Markdown from an agent or the web asks for no address by itself", () => {
-  assert.equal(harmless("See ![x](https://a.b/?said=secret) and [y](https://c.d)"), "See [x](https://a.b/?said=secret) and [y](https://c.d)");
-  assert.doesNotMatch(harmless('<img src="https://a.b"> </p> <!-- x --> 3 < 4'), /<[a-z/!]/iu);
-  assert.match(harmless("3 < 4"), /3 < 4/u);
-  assert.doesNotMatch(harmless("!![[x](y)"), /!\[/u);
-  for (const fence of ["```mermaid", "~~~ mermaid `x`", "> ```&#109;ermaid", "1. ~~~~mermaid {a}", "- \t```mermaid\r", "[^1]: ```mermaid"]) {
-    const drawn = harmless(`Look:\n${fence}\ngraph TD\nA@{ img: "https://a.b/?q=secret" }\n\`\`\`\nEnd`);
-    assert.doesNotMatch(drawn, /[`~][ \t]*(?:m|&)/u, fence);
-    assert.match(drawn, /graph TD[\s\S]*End/u);
-  }
-  for (const bare of ["````", "~~~~"]) assert.equal(harmless(`${bare}\ncode\n${bare}`), `${bare}\ncode\n${bare}`);
-  assert.equal(harmless("Use `npm test` and ```x``` here"), "Use `npm test` and ```\nx```\nhere", "still one piece of code inside the line");
 });
 
 test("no row moves when it becomes known who said a line, and no name is guessed", () => {

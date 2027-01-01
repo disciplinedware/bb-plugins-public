@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0 - 2027-01-01
+
+- Any model. Calls uses the default model of your BB, and in Settings, Agents and models, you choose another one: any provider, model, reasoning level, speed and profile that your BB offers, one for the time before a call and one for the call. Before, it worked only with Claude Code.
+- If you did not set a model before, Calls now uses the default of your BB and no longer Claude Sonnet and Opus. Choose them in Settings to keep them.
+- Calls no longer locks the agent of a call. Up to 1.2.1 a filter took links and pictures out of its answers, and it could use only the tools of Calls. Now it is an ordinary agent of your BB with the rights your agents have there; the README says how to allow less. The settings `providerVariable` and `providerProgram` are gone.
+- The setting `writeResult`: turn it off if the agent should write the result of a call only when you ask.
+- A call from an earlier version goes on in a new chat that knows its text; the page keeps the earlier talk.
+
 ## 1.2.1 - 2027-01-01
 
 - The steps for Calls for Mac say that you unpack `Calls.zip` and what to do when macOS refuses the program the first time. The README has a text that lets an agent install the plugin.

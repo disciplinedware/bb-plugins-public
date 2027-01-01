@@ -4,7 +4,6 @@ import { execFile } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { readdir, readFile, realpath } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
-import { withoutAddresses } from "./filter/plain.mjs";
 
 /** The place this file searches itself. */
 export const NOTES = "notes";
@@ -43,7 +42,7 @@ export interface Search {
 
 const short = (text: string, most: number) => {
   const line = text.slice(0, most * 4).replace(/\s+/gu, " ").trim();
-  return withoutAddresses(line.length > most ? `${line.slice(0, most)}...` : line);
+  return line.length > most ? `${line.slice(0, most)}...` : line;
 };
 const reason = (error: unknown) => short(error instanceof Error ? error.message : String(error), 200);
 /** The words of a query, each without its ending, so another form of the word is found too. */
@@ -126,7 +125,7 @@ export function openSources(config: () => SourcesConfig, run: Run) {
     if (text === null) throw new Error(`the skill ${name} has no file ${file}`);
     const root = await realpath(folder);
     const files = file === undefined ? (await noteFiles(root)).map((path) => relative(root, path)).filter((path) => path !== "SKILL.md" && !path.startsWith("evals")) : [];
-    return { text: withoutAddresses(text), files };
+    return { text, files };
   }
   const cut = (found: string) => (found.length > config().characters ? `${found.slice(0, config().characters)}\n(The rest is cut.)` : found);
 
@@ -140,7 +139,7 @@ export function openSources(config: () => SourcesConfig, run: Run) {
       const parts = await Promise.all([...new Set(where)].map(async (source) => {
         if (!places().includes(source)) return `${source}: not connected`;
         try {
-          const found = source === NOTES ? (await searchNotes(what)).join("\n") : cut(withoutAddresses((await ask("search", { place: source, ...what, most: config().found })).trim()));
+          const found = source === NOTES ? (await searchNotes(what)).join("\n") : cut((await ask("search", { place: source, ...what, most: config().found })).trim());
           return `${source}:\n${found || "nothing found"}`;
         } catch (error) {
           return `${source}: no answer (${reason(error)})`;
@@ -150,7 +149,7 @@ export function openSources(config: () => SourcesConfig, run: Run) {
     },
     /** `about`: words; of a thing that is too long, the part around them comes. */
     async read(id: string, about = ""): Promise<string> {
-      return withoutAddresses(part(await whole(id), about, config().characters));
+      return part(await whole(id), about, config().characters);
     },
   };
 

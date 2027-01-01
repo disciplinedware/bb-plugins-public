@@ -17,7 +17,7 @@ Install the plugin Calls in my BB and help me set it up: https://github.com/disc
 Or in a terminal:
 
 ```bash
-bb plugin install git:github.com/disciplinedware/bb-plugins-public@calls/v1.2.1 --plugin calls
+bb plugin install git:github.com/disciplinedware/bb-plugins-public@calls/v1.3.0 --plugin calls
 ```
 
 A tag is a fixed version, so nothing changes on your BB until you install the next one. The page of each plugin says what it needs.

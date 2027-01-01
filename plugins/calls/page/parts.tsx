@@ -4,7 +4,7 @@ import { Markdown, experimental_VoiceInputTextarea as VoiceTextarea, useBbNaviga
 import type { CallView } from "../contract";
 import { planText, stepOf, type Entry } from "../core/files";
 import { HINT_LABELS, hintColumns, ONE_MICROPHONE, openHints, ranked, type Hint, type HintKind } from "../core/model";
-import { harmless, headOf, notListed, toRows, type RowHead, type RowOf } from "../core/shown";
+import { headOf, notListed, toRows, type RowHead, type RowOf } from "../core/shown";
 import type { ListenerState } from "../listener/listener";
 import { clock, day, newestHint, useFeed, useNow, type Rpc } from "./state";
 
@@ -85,8 +85,8 @@ export type TopView = "result" | "hints" | "board";
 const RESULT_WAIT = 120;
 /** So long after the user asked for it the page does not offer the button again, seconds. */
 const ASKED_WAIT = 15;
-/** A call that ended just now shows its result, also while the agent still writes it; an older one only when it has one. */
-export const showsResult = (call: CallView | undefined, running: boolean): boolean => !running && call !== undefined && (call.result !== null || isFresh(call, Date.now() / 1000));
+/** A call that ended just now shows its result, also while the agent still writes it; an older one only when it has one. `writes`: the setting writeResult. */
+export const showsResult = (call: CallView | undefined, running: boolean, writes: boolean): boolean => !running && call !== undefined && (call.result !== null || (writes && isFresh(call, Date.now() / 1000)));
 const stoppedAt = (call: CallView): number => call.entries.filter((entry) => entry.who === "stop").at(-1)?.at ?? 0;
 const isFresh = (call: CallView, now: number): boolean => now - stoppedAt(call) < RESULT_WAIT && call.entries.some((entry) => entry.who === "user" || entry.who === "them");
 
@@ -109,7 +109,7 @@ export interface Draft { text: string; from: string; callId: string }
 type Edits = { draft: Draft | null; onDraft: Dispatch<SetStateAction<Draft | null>> };
 
 /** What the user has from the call, on one card: the takeaways, the promises of both sides, the message to the others. */
-function Result({ rpc, call, head, draft, onDraft: setTyped, onTick, onError }: Edits & { rpc: Rpc; call: CallView; head: ReactNode; onTick: Tick; onError: (cause: unknown) => void }) {
+function Result({ rpc, call, auto, head, draft, onDraft: setTyped, onTick, onError }: Edits & { rpc: Rpc; call: CallView; /** The agent writes the result by itself after Stop. */ auto: boolean; head: ReactNode; onTick: Tick; onError: (cause: unknown) => void }) {
   const { result, callId } = call;
   const typed = draft?.callId === callId ? draft : null;
   const { value: feed } = useFeed(rpc, callId);
@@ -120,7 +120,7 @@ function Result({ rpc, call, head, draft, onDraft: setTyped, onTick, onError }: 
   const isAsked = (at: number) => at - askedAt < ASKED_WAIT;
   const now = useNow((result === null || older) && (isFresh(call, Date.now() / 1000) || isAsked(Date.now() / 1000)));
   const failed = feed?.failed ?? null;
-  const writes = failed === null && (feed?.works === true || isFresh(call, now) || isAsked(now));
+  const writes = failed === null && (feed?.works === true || (auto && isFresh(call, now)) || isAsked(now));
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(false), 2000);
@@ -184,7 +184,7 @@ function Result({ rpc, call, head, draft, onDraft: setTyped, onTick, onError }: 
 }
 
 /** The hints by importance: as a list beside the call, or as a board with a column for each thing the user did with them. */
-export function Hints({ rpc, call, running, large, view, onView, draft, onDraft, onTick, onError }: Edits & { rpc: Rpc; call: CallView | undefined; running: boolean; large: number; view: TopView; onView: (view: TopView) => void; onTick: Tick; onError: (cause: unknown) => void }) {
+export function Hints({ rpc, call, running, large, writesResult, view, onView, draft, onDraft, onTick, onError }: Edits & { rpc: Rpc; call: CallView | undefined; running: boolean; large: number; /** The agent writes the result by itself after Stop. */ writesResult: boolean; view: TopView; onView: (view: TopView) => void; onTick: Tick; onError: (cause: unknown) => void }) {
   const [hidesDisliked, setHidesDisliked] = useState(true);
   const board = view === "board";
   const hints = call?.hintList ?? [];
@@ -210,7 +210,7 @@ export function Hints({ rpc, call, running, large, view, onView, draft, onDraft,
       ))}
     </span>
   );
-  if (view === "result" && call !== undefined) return <Result key={call.callId} rpc={rpc} call={call} head={head} draft={draft} onDraft={onDraft} onTick={onTick} onError={onError} />;
+  if (view === "result" && call !== undefined) return <Result key={call.callId} rpc={rpc} call={call} auto={writesResult} head={head} draft={draft} onDraft={onDraft} onTick={onTick} onError={onError} />;
   if (board) return (
     <Frame title={head} className="ca-hints">
       <div className="ca-board">
@@ -352,7 +352,7 @@ export function Materials({ rpc, call, title, onError }: { rpc: Rpc; call: CallV
   return (
     <Frame title={title} side={open === null ? (typeof title === "string" ? String(list.length) : "") : <button type="button" className="rp-link" onClick={() => setOpen(null)}>All materials</button>} className="ca-fill">
       <div className="ca-frame-body" key={path ?? "list"}>
-        {open !== null ? <div className="ca-reading"><Markdown content={harmless(open.text ?? "")} /></div> : list.map((m) => (
+        {open !== null ? <div className="ca-reading"><Markdown content={open.text ?? ""} /></div> : list.map((m) => (
           <button key={m.path} type="button" className="ca-material" onClick={() => setOpen({ path: m.path, text: null })}>
             <b>{m.name}</b>
             <span className="rp-muted">{m.about}</span>
@@ -509,7 +509,7 @@ export function Talk({ rpc, callId, threadId, started, running, prepared, result
         )}
         {messages.map((m) => (
           <div key={m.id} className={m.who === "user" ? "ca-mine" : "ca-answer"}>
-            {m.who === "user" ? m.text : <Markdown content={harmless(m.text)} />}
+            {m.who === "user" ? m.text : <Markdown content={m.text} />}
           </div>
         ))}
         {sending !== null && !arrived && <div className="ca-mine">{sending.text}</div>}
